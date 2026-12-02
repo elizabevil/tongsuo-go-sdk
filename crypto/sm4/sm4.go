@@ -58,39 +58,44 @@ type sm4Decrypter struct {
 }
 
 type sm4Cipher struct {
-	rk [32]uint32
+	key [KeySize]byte
 }
 
 func (c *sm4Cipher) BlockSize() int {
 	return BlockSize
 }
 
+// NewCipher creates an SM4 block cipher.
+//
+// The cipher runs through EVP (SM4-ECB, no padding) because OpenSSL 3.x no
+// longer exports SM4_set_key/SM4_encrypt/SM4_decrypt.
 func NewCipher(key []byte) (cipher.Block, error) {
 	if len(key) != KeySize {
 		return nil, fmt.Errorf("invalid key size: %w", crypto.ErrInvalidKeySize)
 	}
 
-	cipher := &sm4Cipher{}
-	ret := C.SM4_set_key((*C.uchar)(&key[0]), (*C.SM4_KEY)(unsafe.Pointer(&cipher.rk)))
-	if ret != 1 {
-		return nil, fmt.Errorf("failed to set key: %w", crypto.ErrInternalError)
+	c := &sm4Cipher{}
+	copy(c.key[:], key)
+
+	// Self-check: encrypt one ECB block to confirm the key is usable
+	var out [BlockSize]byte
+	if C.X_sm4_ecb_crypt(1, (*C.uchar)(unsafe.Pointer(&c.key[0])),
+		(*C.uchar)(unsafe.Pointer(&out[0])), (*C.uchar)(unsafe.Pointer(&out[0]))) != 1 {
+		return nil, fmt.Errorf("failed to init sm4 cipher: %w", crypto.ErrInternalError)
 	}
 
-	return cipher, nil
+	return c, nil
 }
 
 func (c *sm4Cipher) Encrypt(dst, src []byte) {
-	if len(src) < BlockSize {
-		panic("sm4: input not full block")
-	}
-	if len(dst) < BlockSize {
-		panic("sm4: output not full block")
-	}
-
-	C.SM4_encrypt((*C.uchar)(&src[0]), (*C.uchar)(&dst[0]), (*C.SM4_KEY)(unsafe.Pointer(&c.rk)))
+	c.crypt(1, dst, src)
 }
 
 func (c *sm4Cipher) Decrypt(dst, src []byte) {
+	c.crypt(0, dst, src)
+}
+
+func (c *sm4Cipher) crypt(enc C.int, dst, src []byte) {
 	if len(src) < BlockSize {
 		panic("sm4: input not full block")
 	}
@@ -98,7 +103,10 @@ func (c *sm4Cipher) Decrypt(dst, src []byte) {
 		panic("sm4: output not full block")
 	}
 
-	C.SM4_decrypt((*C.uchar)(&src[0]), (*C.uchar)(&dst[0]), (*C.SM4_KEY)(unsafe.Pointer(&c.rk)))
+	if C.X_sm4_ecb_crypt(enc, (*C.uchar)(unsafe.Pointer(&c.key[0])),
+		(*C.uchar)(unsafe.Pointer(&src[0])), (*C.uchar)(unsafe.Pointer(&dst[0]))) != 1 {
+		panic("sm4: block operation failed")
+	}
 }
 
 func getSM4Cipher(mode int) (*crypto.Cipher, error) {
