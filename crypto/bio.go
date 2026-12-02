@@ -325,10 +325,11 @@ func (bio *anyBio) Write(buf []byte) (int, error) {
 	if len(buf) == 0 {
 		return 0, nil
 	}
-	ret := int(C.X_BIO_write((*C.BIO)(bio), unsafe.Pointer(&buf[0]),
-		C.int(len(buf))))
+	var eb ErrBuf
+	ret := int(C.X_BIO_write_e((*C.BIO)(bio), unsafe.Pointer(&buf[0]),
+		C.int(len(buf)), (*C.char)(eb.Ptr()), C.size_t(eb.Len())))
 	if ret < 0 {
-		return 0, fmt.Errorf("BIO write failed: %w", PopError())
+		return 0, fmt.Errorf("BIO write failed: %w", eb.Err())
 	}
 	if ret < len(buf) {
 		return ret, fmt.Errorf("BIO write trucated: %w", ErrPartialWrite)

@@ -14,7 +14,7 @@
 
 package crypto
 
-// #include <openssl/evp.h>
+// #include "shim.h"
 import "C"
 
 import (
@@ -86,8 +86,10 @@ func NewGCMEncryptionCipherCtx(blocksize int, e *Engine, key, iv []byte) (
 			return nil, fmt.Errorf("could not set IV len to %d: %w",
 				len(iv), err)
 		}
-		if C.EVP_EncryptInit_ex(ctx.ctx, nil, nil, nil, (*C.uchar)(&iv[0])) != 1 {
-			return nil, fmt.Errorf("failed to apply IV: %w", PopError())
+		var eb ErrBuf
+		if C.X_EVP_EncryptInit_ex_e(ctx.ctx, nil, nil, nil, (*C.uchar)(&iv[0]),
+			(*C.char)(eb.Ptr()), C.size_t(eb.Len())) != 1 {
+			return nil, fmt.Errorf("failed to apply IV: %w", eb.Err())
 		}
 	}
 	return &authEncryptionCipherCtx{encryptionCipherCtx: ctx}, nil
@@ -110,8 +112,10 @@ func NewGCMDecryptionCipherCtx(blocksize int, e *Engine, key, iv []byte) (
 			return nil, fmt.Errorf("could not set IV len to %d: %w",
 				len(iv), err)
 		}
-		if C.EVP_DecryptInit_ex(ctx.ctx, nil, nil, nil, (*C.uchar)(&iv[0])) != 1 {
-			return nil, fmt.Errorf("failed to apply IV: %w", PopError())
+		var eb ErrBuf
+		if C.X_EVP_DecryptInit_ex_e(ctx.ctx, nil, nil, nil, (*C.uchar)(&iv[0]),
+			(*C.char)(eb.Ptr()), C.size_t(eb.Len())) != 1 {
+			return nil, fmt.Errorf("failed to apply IV: %w", eb.Err())
 		}
 	}
 	return &authDecryptionCipherCtx{decryptionCipherCtx: ctx}, nil
@@ -122,8 +126,10 @@ func (ctx *authEncryptionCipherCtx) ExtraData(aad []byte) error {
 		return nil
 	}
 	var outlen C.int
-	if C.EVP_EncryptUpdate(ctx.ctx, nil, &outlen, (*C.uchar)(&aad[0]), C.int(len(aad))) != 1 {
-		return fmt.Errorf("failed to add additional authenticated data: %w", PopError())
+	var eb ErrBuf
+	if C.X_EVP_EncryptUpdate_e(ctx.ctx, nil, &outlen, (*C.uchar)(&aad[0]), C.int(len(aad)),
+		(*C.char)(eb.Ptr()), C.size_t(eb.Len())) != 1 {
+		return fmt.Errorf("failed to add additional authenticated data: %w", eb.Err())
 	}
 	return nil
 }
@@ -133,8 +139,10 @@ func (ctx *authDecryptionCipherCtx) ExtraData(aad []byte) error {
 		return nil
 	}
 	var outlen C.int
-	if C.EVP_DecryptUpdate(ctx.ctx, nil, &outlen, (*C.uchar)(&aad[0]), C.int(len(aad))) != 1 {
-		return fmt.Errorf("failed to add additional authenticated data: %w", PopError())
+	var eb ErrBuf
+	if C.X_EVP_DecryptUpdate_e(ctx.ctx, nil, &outlen, (*C.uchar)(&aad[0]), C.int(len(aad)),
+		(*C.char)(eb.Ptr()), C.size_t(eb.Len())) != 1 {
+		return fmt.Errorf("failed to add additional authenticated data: %w", eb.Err())
 	}
 	return nil
 }

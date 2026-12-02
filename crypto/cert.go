@@ -115,9 +115,11 @@ func (n *Name) AddTextEntry(field, value string) error {
 
 	defer C.free(unsafe.Pointer(cvalue))
 
-	ret := C.X509_NAME_add_entry_by_txt(n.name, cfield, C.MBSTRING_ASC, cvalue, -1, -1, 0)
+	var eb ErrBuf
+	ret := C.X509_NAME_add_entry_by_txt_e(n.name, cfield, C.MBSTRING_ASC, cvalue, -1, -1, 0,
+		(*C.char)(eb.Ptr()), C.size_t(eb.Len()))
 	if ret != 1 {
-		return fmt.Errorf("failed to add x509 name text entry: %w", PopError())
+		return fmt.Errorf("failed to add x509 name text entry: %w", eb.Err())
 	}
 
 	return nil
@@ -208,8 +210,10 @@ func (c *Certificate) GetIssuerName() (*Name, error) {
 }
 
 func (c *Certificate) SetSubjectName(name *Name) error {
-	if C.X509_set_subject_name(c.x, name.name) != 1 {
-		return fmt.Errorf("failed to set subject name: %w", PopError())
+	var eb ErrBuf
+	if C.X509_set_subject_name_e(c.x, name.name,
+		(*C.char)(eb.Ptr()), C.size_t(eb.Len())) != 1 {
+		return fmt.Errorf("failed to set subject name: %w", eb.Err())
 	}
 	return nil
 }
@@ -232,8 +236,10 @@ func (c *Certificate) SetIssuer(issuer *Certificate) error {
 // SetIssuerName populates the issuer name of a certificate.
 // Use SetIssuer instead, if possible.
 func (c *Certificate) SetIssuerName(name *Name) error {
-	if C.X509_set_issuer_name(c.x, name.name) != 1 {
-		return fmt.Errorf("failed to set subject name: %w", PopError())
+	var eb ErrBuf
+	if C.X509_set_issuer_name_e(c.x, name.name,
+		(*C.char)(eb.Ptr()), C.size_t(eb.Len())) != 1 {
+		return fmt.Errorf("failed to set issuer name: %w", eb.Err())
 	}
 	return nil
 }
@@ -246,14 +252,18 @@ func (c *Certificate) SetSerial(serial *big.Int) error {
 	defer C.BN_free(bn)
 
 	serialBytes := serial.Bytes()
-	if bn = C.BN_bin2bn((*C.uchar)(unsafe.Pointer(&serialBytes[0])), C.int(len(serialBytes)), bn); bn == nil {
-		return fmt.Errorf("failed to set serial: %w", PopError())
+	var eb ErrBuf
+	if bn = C.BN_bin2bn_e((*C.uchar)(unsafe.Pointer(&serialBytes[0])), C.int(len(serialBytes)), bn,
+		(*C.char)(eb.Ptr()), C.size_t(eb.Len())); bn == nil {
+		return fmt.Errorf("failed to set serial: %w", eb.Err())
 	}
-	if sno = C.BN_to_ASN1_INTEGER(bn, sno); sno == nil {
-		return fmt.Errorf("failed to set serial: %w", PopError())
+	if sno = C.BN_to_ASN1_INTEGER_e(bn, sno,
+		(*C.char)(eb.Ptr()), C.size_t(eb.Len())); sno == nil {
+		return fmt.Errorf("failed to set serial: %w", eb.Err())
 	}
-	if C.X509_set_serialNumber(c.x, sno) != 1 {
-		return fmt.Errorf("failed to set serial: %w", PopError())
+	if C.X509_set_serialNumber_e(c.x, sno,
+		(*C.char)(eb.Ptr()), C.size_t(eb.Len())) != 1 {
+		return fmt.Errorf("failed to set serial: %w", eb.Err())
 	}
 	return nil
 }
@@ -261,9 +271,11 @@ func (c *Certificate) SetSerial(serial *big.Int) error {
 // SetIssueDate sets the certificate issue date relative to the current time.
 func (c *Certificate) SetIssueDate(when time.Duration) error {
 	offset := C.long(when / time.Second)
-	result := C.X509_gmtime_adj(C.X_X509_get0_notBefore(c.x), offset)
+	var eb ErrBuf
+	result := C.X509_gmtime_adj_e(C.X_X509_get0_notBefore(c.x), offset,
+		(*C.char)(eb.Ptr()), C.size_t(eb.Len()))
 	if result == nil {
-		return fmt.Errorf("failed to set issue date: %w", PopError())
+		return fmt.Errorf("failed to set issue date: %w", eb.Err())
 	}
 	return nil
 }
@@ -271,9 +283,11 @@ func (c *Certificate) SetIssueDate(when time.Duration) error {
 // SetExpireDate sets the certificate issue date relative to the current time.
 func (c *Certificate) SetExpireDate(when time.Duration) error {
 	offset := C.long(when / time.Second)
-	result := C.X509_gmtime_adj(C.X_X509_get0_notAfter(c.x), offset)
+	var eb ErrBuf
+	result := C.X509_gmtime_adj_e(C.X_X509_get0_notAfter(c.x), offset,
+		(*C.char)(eb.Ptr()), C.size_t(eb.Len()))
 	if result == nil {
-		return fmt.Errorf("failed to set expire date: %w", PopError())
+		return fmt.Errorf("failed to set expire date: %w", eb.Err())
 	}
 	return nil
 }
@@ -281,8 +295,10 @@ func (c *Certificate) SetExpireDate(when time.Duration) error {
 // SetPubKey assigns a new public key to a certificate.
 func (c *Certificate) SetPubKey(pubKey PublicKey) error {
 	c.pubKey = pubKey
-	if C.X509_set_pubkey(c.x, pubKey.EvpPKey()) != 1 {
-		return fmt.Errorf("failed to set public key: %w", PopError())
+	var eb ErrBuf
+	if C.X509_set_pubkey_e(c.x, pubKey.EvpPKey(),
+		(*C.char)(eb.Ptr()), C.size_t(eb.Len())) != 1 {
+		return fmt.Errorf("failed to set public key: %w", eb.Err())
 	}
 	return nil
 }
@@ -303,8 +319,10 @@ func (c *Certificate) Sign(privKey PrivateKey, digest DigestAlgo) error {
 
 func (c *Certificate) insecureSign(privKey PrivateKey, digest DigestAlgo) error {
 	var md *C.EVP_MD = getDigestFunction(digest)
-	if C.X509_sign(c.x, privKey.EvpPKey(), md) <= 0 {
-		return fmt.Errorf("failed to sign certificate: %w", PopError())
+	var eb ErrBuf
+	if C.X_X509_sign_e(c.x, privKey.EvpPKey(), md,
+		(*C.char)(eb.Ptr()), C.size_t(eb.Len())) <= 0 {
+		return fmt.Errorf("failed to sign certificate: %w", eb.Err())
 	}
 	return nil
 }
@@ -330,14 +348,17 @@ func (c *Certificate) AddExtension(nid NID, value string) error {
 	var ctx C.X509V3_CTX
 	C.X509V3_set_ctx(&ctx, c.x, issuer.x, nil, nil, 0)
 
-	ext := C.X509V3_EXT_conf_nid(nil, &ctx, C.int(nid), cValue)
+	var eb ErrBuf
+	ext := C.X509V3_EXT_conf_nid_e(nil, &ctx, C.int(nid), cValue,
+		(*C.char)(eb.Ptr()), C.size_t(eb.Len()))
 	if ext == nil {
-		return fmt.Errorf("failed to create x509v3 extension: %w", PopError())
+		return fmt.Errorf("failed to create x509v3 extension: %w", eb.Err())
 	}
 	defer C.X509_EXTENSION_free(ext)
 
-	if C.X509_add_ext(c.x, ext, -1) <= 0 {
-		return fmt.Errorf("failed to add x509v3 extension: %w", PopError())
+	if C.X509_add_ext_e(c.x, ext, -1,
+		(*C.char)(eb.Ptr()), C.size_t(eb.Len())) <= 0 {
+		return fmt.Errorf("failed to add x509v3 extension: %w", eb.Err())
 	}
 
 	return nil
@@ -384,14 +405,13 @@ func LoadCertificateFromPEM(pemBlock []byte) (*Certificate, error) {
 	if len(pemBlock) == 0 {
 		return nil, ErrNoCert
 	}
-	runtime.LockOSThread()
-	defer runtime.UnlockOSThread()
-
 	bio := C.BIO_new_mem_buf(unsafe.Pointer(&pemBlock[0]), C.int(len(pemBlock)))
-	cert := C.PEM_read_bio_X509(bio, nil, nil, nil)
+	var eb ErrBuf
+	cert := C.X_PEM_read_bio_X509_e(bio, nil, nil, nil,
+		(*C.char)(eb.Ptr()), C.size_t(eb.Len()))
 	C.BIO_free(bio)
 	if cert == nil {
-		return nil, PopError()
+		return nil, eb.Err()
 	}
 	x := &Certificate{x: cert}
 	runtime.SetFinalizer(x, func(x *Certificate) {
@@ -408,8 +428,10 @@ func (c *Certificate) MarshalPEM() ([]byte, error) {
 	}
 
 	defer C.BIO_free(bio)
-	if int(C.PEM_write_bio_X509(bio, c.x)) != 1 {
-		return nil, fmt.Errorf("failed to write certificate: %w", PopError())
+	var eb ErrBuf
+	if int(C.PEM_write_bio_X509_e(bio, c.x,
+		(*C.char)(eb.Ptr()), C.size_t(eb.Len()))) != 1 {
+		return nil, fmt.Errorf("failed to write certificate: %w", eb.Err())
 	}
 
 	data, err := io.ReadAll(asAnyBio(bio))
@@ -455,8 +477,10 @@ func (c *Certificate) GetVersion() X509Version {
 // SetVersion sets the X509 version of the certificate.
 func (c *Certificate) SetVersion(version X509Version) error {
 	cvers := C.long(version)
-	if C.X_X509_set_version(c.x, cvers) != 1 {
-		return fmt.Errorf("failed to set certificate version: %w", PopError())
+	var eb ErrBuf
+	if C.X_X509_set_version_e(c.x, cvers,
+		(*C.char)(eb.Ptr()), C.size_t(eb.Len())) != 1 {
+		return fmt.Errorf("failed to set certificate version: %w", eb.Err())
 	}
 	return nil
 }

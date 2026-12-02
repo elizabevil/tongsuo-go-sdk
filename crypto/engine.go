@@ -15,7 +15,7 @@
 package crypto
 
 /*
-#include <openssl/engine.h>
+#include "shim.h"
 */
 import "C"
 
@@ -45,9 +45,10 @@ func EngineByID(name string) (*Engine, error) {
 	if e.e == nil {
 		return nil, ErrNoEngine
 	}
-	if C.ENGINE_init(e.e) == 0 {
+	var eb ErrBuf
+	if C.X_ENGINE_init_e(e.e, (*C.char)(eb.Ptr()), C.size_t(eb.Len())) == 0 {
 		C.ENGINE_free(e.e)
-		return nil, fmt.Errorf("failed to init engine: %w", PopError())
+		return nil, fmt.Errorf("failed to init engine: %w", eb.Err())
 	}
 	runtime.SetFinalizer(e, func(e *Engine) {
 		C.ENGINE_finish(e.e)

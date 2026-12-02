@@ -82,7 +82,7 @@ func (c *Cipher) IVSize() int {
 func Nid2ShortName(nid NID) (string, error) {
 	sn := C.OBJ_nid2sn(C.int(nid))
 	if sn == nil {
-		return "", PopError()
+		return "", fmt.Errorf("unknown nid: %d", nid)
 	}
 	return C.GoString(sn), nil
 }
@@ -140,13 +140,16 @@ func (ctx *cipherCtx) SetKeyAndIV(key, iv []byte) error {
 	}
 	if kptr != nil || iptr != nil {
 		var res C.int
+		var eb ErrBuf
 		if C.X_EVP_CIPHER_CTX_encrypting(ctx.ctx) != 0 {
-			res = C.EVP_EncryptInit_ex(ctx.ctx, nil, nil, kptr, iptr)
+			res = C.X_EVP_EncryptInit_ex_e(ctx.ctx, nil, nil, kptr, iptr,
+				(*C.char)(eb.Ptr()), C.size_t(eb.Len()))
 		} else {
-			res = C.EVP_DecryptInit_ex(ctx.ctx, nil, nil, kptr, iptr)
+			res = C.X_EVP_DecryptInit_ex_e(ctx.ctx, nil, nil, kptr, iptr,
+				(*C.char)(eb.Ptr()), C.size_t(eb.Len()))
 		}
 		if res != 1 {
-			return PopError()
+			return eb.Err()
 		}
 	}
 	return nil
@@ -181,42 +184,47 @@ func (ctx *cipherCtx) SetPadding(pad bool) {
 }
 
 func (ctx *cipherCtx) SetCtrl(code, arg int) error {
-	res := C.EVP_CIPHER_CTX_ctrl(ctx.ctx, C.int(code), C.int(arg), nil)
+	var eb ErrBuf
+	res := C.X_EVP_CIPHER_CTX_ctrl_e(ctx.ctx, C.int(code), C.int(arg), nil,
+		(*C.char)(eb.Ptr()), C.size_t(eb.Len()))
 	if res != 1 {
 		return fmt.Errorf("failed to set code %d to %d [result %d]: %w",
-			code, arg, res, PopError())
+			code, arg, res, eb.Err())
 	}
 	return nil
 }
 
 func (ctx *cipherCtx) SetCtrlBytes(code, arg int, value []byte) error {
-	res := C.EVP_CIPHER_CTX_ctrl(ctx.ctx, C.int(code), C.int(arg),
-		unsafe.Pointer(&value[0]))
+	var eb ErrBuf
+	res := C.X_EVP_CIPHER_CTX_ctrl_e(ctx.ctx, C.int(code), C.int(arg),
+		unsafe.Pointer(&value[0]), (*C.char)(eb.Ptr()), C.size_t(eb.Len()))
 	if res != 1 {
 		return fmt.Errorf("failed to set code %d with arg %d to %x [result %d]: %w",
-			code, arg, value, res, PopError())
+			code, arg, value, res, eb.Err())
 	}
 	return nil
 }
 
 func (ctx *cipherCtx) GetCtrlInt(code, arg int) (int, error) {
 	var returnVal C.int
-	res := C.EVP_CIPHER_CTX_ctrl(ctx.ctx, C.int(code), C.int(arg),
-		unsafe.Pointer(&returnVal))
+	var eb ErrBuf
+	res := C.X_EVP_CIPHER_CTX_ctrl_e(ctx.ctx, C.int(code), C.int(arg),
+		unsafe.Pointer(&returnVal), (*C.char)(eb.Ptr()), C.size_t(eb.Len()))
 	if res != 1 {
 		return 0, fmt.Errorf("failed to get code %d with arg %d [result %d]: %w",
-			code, arg, res, PopError())
+			code, arg, res, eb.Err())
 	}
 	return int(returnVal), nil
 }
 
 func (ctx *cipherCtx) GetCtrlBytes(code, arg, expectsize int) ([]byte, error) {
 	returnVal := make([]byte, expectsize)
-	res := C.EVP_CIPHER_CTX_ctrl(ctx.ctx, C.int(code), C.int(arg),
-		unsafe.Pointer(&returnVal[0]))
+	var eb ErrBuf
+	res := C.X_EVP_CIPHER_CTX_ctrl_e(ctx.ctx, C.int(code), C.int(arg),
+		unsafe.Pointer(&returnVal[0]), (*C.char)(eb.Ptr()), C.size_t(eb.Len()))
 	if res != 1 {
 		return nil, fmt.Errorf("failed to get code %d with arg %d [result %d]: %w",
-			code, arg, res, PopError())
+			code, arg, res, eb.Err())
 	}
 	return returnVal, nil
 }
@@ -268,8 +276,10 @@ func newEncryptionCipherCtx(cipher *Cipher, e *Engine, key, iv []byte) (
 	if e != nil {
 		eptr = e.Engine()
 	}
-	if C.EVP_EncryptInit_ex(ctx.ctx, cipher.ptr, eptr, nil, nil) != 1 {
-		return nil, PopError()
+	var eb ErrBuf
+	if C.X_EVP_EncryptInit_ex_e(ctx.ctx, cipher.ptr, eptr, nil, nil,
+		(*C.char)(eb.Ptr()), C.size_t(eb.Len())) != 1 {
+		return nil, eb.Err()
 	}
 	err = ctx.SetKeyAndIV(key, iv)
 	if err != nil {
@@ -292,8 +302,10 @@ func newDecryptionCipherCtx(cipher *Cipher, e *Engine, key, iv []byte) (
 	if e != nil {
 		eptr = e.Engine()
 	}
-	if C.EVP_DecryptInit_ex(ctx.ctx, cipher.ptr, eptr, nil, nil) != 1 {
-		return nil, PopError()
+	var eb ErrBuf
+	if C.X_EVP_DecryptInit_ex_e(ctx.ctx, cipher.ptr, eptr, nil, nil,
+		(*C.char)(eb.Ptr()), C.size_t(eb.Len())) != 1 {
+		return nil, eb.Err()
 	}
 	err = ctx.SetKeyAndIV(key, iv)
 	if err != nil {
@@ -320,10 +332,12 @@ func (ctx *encryptionCipherCtx) EncryptUpdate(input []byte) ([]byte, error) {
 	}
 	outbuf := make([]byte, len(input)+ctx.BlockSize())
 	outlen := C.int(len(outbuf))
-	res := C.EVP_EncryptUpdate(ctx.ctx, (*C.uchar)(&outbuf[0]), &outlen,
-		(*C.uchar)(&input[0]), C.int(len(input)))
+	var eb ErrBuf
+	res := C.X_EVP_EncryptUpdate_e(ctx.ctx, (*C.uchar)(&outbuf[0]), &outlen,
+		(*C.uchar)(&input[0]), C.int(len(input)),
+		(*C.char)(eb.Ptr()), C.size_t(eb.Len()))
 	if res != 1 {
-		return nil, fmt.Errorf("failed to encrypt [result %d]: %w", res, PopError())
+		return nil, fmt.Errorf("failed to encrypt [result %d]: %w", res, eb.Err())
 	}
 	return outbuf[:outlen], nil
 }
@@ -334,10 +348,12 @@ func (ctx *decryptionCipherCtx) DecryptUpdate(input []byte) ([]byte, error) {
 	}
 	outbuf := make([]byte, len(input)+ctx.BlockSize())
 	outlen := C.int(len(outbuf))
-	res := C.EVP_DecryptUpdate(ctx.ctx, (*C.uchar)(&outbuf[0]), &outlen,
-		(*C.uchar)(&input[0]), C.int(len(input)))
+	var eb ErrBuf
+	res := C.X_EVP_DecryptUpdate_e(ctx.ctx, (*C.uchar)(&outbuf[0]), &outlen,
+		(*C.uchar)(&input[0]), C.int(len(input)),
+		(*C.char)(eb.Ptr()), C.size_t(eb.Len()))
 	if res != 1 {
-		return nil, fmt.Errorf("failed to decrypt [result %d]: %w", res, PopError())
+		return nil, fmt.Errorf("failed to decrypt [result %d]: %w", res, eb.Err())
 	}
 	return outbuf[:outlen], nil
 }
@@ -345,8 +361,10 @@ func (ctx *decryptionCipherCtx) DecryptUpdate(input []byte) ([]byte, error) {
 func (ctx *encryptionCipherCtx) EncryptFinal() ([]byte, error) {
 	outbuf := make([]byte, ctx.BlockSize())
 	var outlen C.int
-	if C.EVP_EncryptFinal_ex(ctx.ctx, (*C.uchar)(&outbuf[0]), &outlen) != 1 {
-		return nil, fmt.Errorf("encryption failed: %w", PopError())
+	var eb ErrBuf
+	if C.X_EVP_EncryptFinal_ex_e(ctx.ctx, (*C.uchar)(&outbuf[0]), &outlen,
+		(*C.char)(eb.Ptr()), C.size_t(eb.Len())) != 1 {
+		return nil, fmt.Errorf("encryption failed: %w", eb.Err())
 	}
 	return outbuf[:outlen], nil
 }
@@ -354,10 +372,12 @@ func (ctx *encryptionCipherCtx) EncryptFinal() ([]byte, error) {
 func (ctx *decryptionCipherCtx) DecryptFinal() ([]byte, error) {
 	outbuf := make([]byte, ctx.BlockSize())
 	var outlen C.int
-	if C.EVP_DecryptFinal_ex(ctx.ctx, (*C.uchar)(&outbuf[0]), &outlen) != 1 {
+	var eb ErrBuf
+	if C.X_EVP_DecryptFinal_ex_e(ctx.ctx, (*C.uchar)(&outbuf[0]), &outlen,
+		(*C.char)(eb.Ptr()), C.size_t(eb.Len())) != 1 {
 		// this may mean the tag failed to verify- all previous plaintext
 		// returned must be considered faked and invalid
-		return nil, fmt.Errorf("decryption failed: %w", PopError())
+		return nil, fmt.Errorf("decryption failed: %w", eb.Err())
 	}
 	return outbuf[:outlen], nil
 }

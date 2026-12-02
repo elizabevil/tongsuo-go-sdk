@@ -23,26 +23,32 @@ import "C"
 // keys, but it is most commonly a variant of Diffie-Hellman.
 func DeriveSharedSecret(private PrivateKey, public PublicKey) ([]byte, error) {
 	// Create context for the shared secret derivation
-	dhCtx := C.EVP_PKEY_CTX_new(private.EvpPKey(), nil)
+	var ebCtx ErrBuf
+	dhCtx := C.X_EVP_PKEY_CTX_new_e(private.EvpPKey(), nil,
+		(*C.char)(ebCtx.Ptr()), C.size_t(ebCtx.Len()))
 	if dhCtx == nil {
-		return nil, PopError()
+		return nil, ebCtx.Err()
 	}
 	defer C.EVP_PKEY_CTX_free(dhCtx)
 
 	// Initialize the context
-	if int(C.EVP_PKEY_derive_init(dhCtx)) != 1 {
-		return nil, PopError()
+	var eb ErrBuf
+	if int(C.X_EVP_PKEY_derive_init_e(dhCtx,
+		(*C.char)(eb.Ptr()), C.size_t(eb.Len()))) != 1 {
+		return nil, eb.Err()
 	}
 
 	// Provide the peer's public key
-	if int(C.EVP_PKEY_derive_set_peer(dhCtx, public.EvpPKey())) != 1 {
-		return nil, PopError()
+	if int(C.X_EVP_PKEY_derive_set_peer_e(dhCtx, public.EvpPKey(),
+		(*C.char)(eb.Ptr()), C.size_t(eb.Len()))) != 1 {
+		return nil, eb.Err()
 	}
 
 	// Determine how large of a buffer we need for the shared secret
 	var buffLen C.size_t
-	if int(C.EVP_PKEY_derive(dhCtx, nil, &buffLen)) != 1 {
-		return nil, PopError()
+	if int(C.X_EVP_PKEY_derive_e(dhCtx, nil, &buffLen,
+		(*C.char)(eb.Ptr()), C.size_t(eb.Len()))) != 1 {
+		return nil, eb.Err()
 	}
 
 	// Allocate a buffer
@@ -53,8 +59,9 @@ func DeriveSharedSecret(private PrivateKey, public PublicKey) ([]byte, error) {
 	defer C.X_OPENSSL_free(buffer)
 
 	// Derive the shared secret
-	if int(C.EVP_PKEY_derive(dhCtx, (*C.uchar)(buffer), &buffLen)) != 1 {
-		return nil, PopError()
+	if int(C.X_EVP_PKEY_derive_e(dhCtx, (*C.uchar)(buffer), &buffLen,
+		(*C.char)(eb.Ptr()), C.size_t(eb.Len()))) != 1 {
+		return nil, eb.Err()
 	}
 
 	secret := C.GoBytes(buffer, C.int(buffLen))
