@@ -439,3 +439,36 @@ ECDSA_SIG *X_d2i_ECDSA_SIG(ECDSA_SIG **psig, const unsigned char **ppin, long le
 {
 	return d2i_ECDSA_SIG(psig, ppin, len);
 }
+
+/* 3.x: generate an SM2 key through the provider-native interface (type
+   EVP_PKEY_SM2, usable by X509_sign) */
+EVP_PKEY *X_EVP_PKEY_Q_keygen_sm2(void) {
+	return EVP_PKEY_Q_keygen(NULL, NULL, "SM2");
+}
+
+/* 3.x: the low-level SM4 API is gone; one ECB block through EVP, no padding */
+int X_sm4_ecb_crypt(int enc, const unsigned char *key,
+                    const unsigned char *in, unsigned char *out) {
+	EVP_CIPHER_CTX *ctx = NULL;
+	int outl = 0;
+	int ret = 0;
+
+	ctx = EVP_CIPHER_CTX_new();
+	if (ctx == NULL) {
+		return 0;
+	}
+	if (EVP_CipherInit_ex(ctx, EVP_sm4_ecb(), NULL, key, NULL, enc) != 1) {
+		goto end;
+	}
+	if (EVP_CIPHER_CTX_set_padding(ctx, 0) != 1) {
+		goto end;
+	}
+	if (EVP_CipherUpdate(ctx, out, &outl, in, 16) != 1) {
+		goto end;
+	}
+	ret = (outl == 16) ? 1 : 0;
+
+end:
+	EVP_CIPHER_CTX_free(ctx);
+	return ret;
+}

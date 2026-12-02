@@ -326,7 +326,13 @@ func (key *pKey) MarshalPKCS1PrivateKeyPEM() ([]byte, error) {
 	// to a PKCS8 key.
 	if int(C.X_PEM_write_bio_PrivateKey_traditional(bio, key.key, nil, nil,
 		C.int(0), nil, nil)) != 1 {
-		return nil, PopError()
+		// Ed25519 has no traditional PKCS#1 form on OpenSSL 3.x, so the PKCS8
+		// writer is used instead.
+		C.ERR_clear_error()
+		if int(C.PEM_write_bio_PrivateKey(bio, key.key, nil, nil,
+			C.int(0), nil, nil)) != 1 {
+			return nil, PopError()
+		}
 	}
 
 	pem, err := io.ReadAll(asAnyBio(bio))
@@ -415,12 +421,6 @@ func LoadPrivateKeyFromPEM(pemBlock []byte) (PrivateKey, error) {
 	runtime.SetFinalizer(priKey, func(p *pKey) {
 		C.X_EVP_PKEY_free(p.key)
 	})
-
-	if C.X_EVP_PKEY_is_sm2(priKey.key) == 1 {
-		if C.EVP_PKEY_set_alias_type(priKey.key, C.EVP_PKEY_SM2) != 1 {
-			return nil, PopError()
-		}
-	}
 
 	return priKey, nil
 }
@@ -579,69 +579,59 @@ const (
 // GenerateECKey generates a new elliptic curve private key on the speicified
 // curve.
 func GenerateECKey(curve EllipticCurve) (PrivateKey, error) {
-	// Create context for parameter generation
+	// EVP_PKEY_Q_keygen yields a key of type EVP_PKEY_SM2, which X509_sign can
+	// use with SM3; a key generated through EVP_PKEY_CTX(EC) cannot.
+	if curve == SM2Curve {
+		key := C.X_EVP_PKEY_Q_keygen_sm2()
+		if key == nil {
+			return nil, PopError()
+		}
+		privKey := &pKey{key: key}
+		runtime.SetFinalizer(privKey, func(p *pKey) {
+			C.X_EVP_PKEY_free(p.key)
+		})
+		return privKey, nil
+	}
+
+	// Other curves: generate parameters, then the key
 	paramCtx := C.EVP_PKEY_CTX_new_id(C.EVP_PKEY_EC, nil)
 	if paramCtx == nil {
 		return nil, PopError()
 	}
 	defer C.EVP_PKEY_CTX_free(paramCtx)
 
-	if curve == SM2Curve {
-		if C.EVP_PKEY_keygen_init(paramCtx) != 1 {
-			return nil, PopError()
-		}
-	} else {
-		if int(C.EVP_PKEY_paramgen_init(paramCtx)) != 1 {
-			return nil, PopError()
-		}
+	if int(C.EVP_PKEY_paramgen_init(paramCtx)) != 1 {
+		return nil, PopError()
 	}
-
-	// Set curve in EC parameter generation context
 	if int(C.X_EVP_PKEY_CTX_set_ec_paramgen_curve_nid(paramCtx, C.int(curve))) != 1 {
 		return nil, PopError()
 	}
 
+	var params *C.EVP_PKEY
+	if int(C.EVP_PKEY_paramgen(paramCtx, &params)) != 1 {
+		return nil, PopError()
+	}
+	defer C.EVP_PKEY_free(params)
+
+	keyCtx := C.EVP_PKEY_CTX_new(params, nil)
+	if keyCtx == nil {
+		return nil, PopError()
+	}
+	defer C.EVP_PKEY_CTX_free(keyCtx)
+
+	if int(C.EVP_PKEY_keygen_init(keyCtx)) != 1 {
+		return nil, PopError()
+	}
+
 	var key *C.EVP_PKEY
-
-	if curve == SM2Curve {
-		if int(C.EVP_PKEY_keygen(paramCtx, &key)) != 1 {
-			return nil, PopError()
-		}
-	} else {
-		// Create parameter object
-		var params *C.EVP_PKEY
-		if int(C.EVP_PKEY_paramgen(paramCtx, &params)) != 1 {
-			return nil, PopError()
-		}
-		defer C.EVP_PKEY_free(params)
-
-		// Create context for the key generation
-		keyCtx := C.EVP_PKEY_CTX_new(params, nil)
-		if keyCtx == nil {
-			return nil, PopError()
-		}
-		defer C.EVP_PKEY_CTX_free(keyCtx)
-
-		if int(C.EVP_PKEY_keygen_init(keyCtx)) != 1 {
-			return nil, PopError()
-		}
-
-		if int(C.EVP_PKEY_keygen(keyCtx, &key)) != 1 {
-			return nil, PopError()
-		}
+	if int(C.EVP_PKEY_keygen(keyCtx, &key)) != 1 {
+		return nil, PopError()
 	}
 
 	privKey := &pKey{key: key}
 	runtime.SetFinalizer(privKey, func(p *pKey) {
 		C.X_EVP_PKEY_free(p.key)
 	})
-
-	if curve == SM2Curve {
-		if C.EVP_PKEY_set_alias_type(privKey.key, C.EVP_PKEY_SM2) != 1 {
-			return nil, PopError()
-		}
-	}
-
 	return privKey, nil
 }
 

@@ -25,7 +25,16 @@
 #include <openssl/x509v3.h>
 #include <openssl/ec.h>
 #include <openssl/opensslv.h>
-#include <openssl/sm4.h>
+
+/* This package requires Tongsuo 8.4+ (OpenSSL 3.x); Tongsuo 8.3 is not supported. */
+#if OPENSSL_VERSION_NUMBER < 0x30000000L
+# error "tongsuo-go-sdk requires Tongsuo 8.4+ / OpenSSL 3.x; Tongsuo 8.3 is not supported"
+#endif
+
+/* SM2 / SM4 helpers (OpenSSL 3.x) */
+extern EVP_PKEY *X_EVP_PKEY_Q_keygen_sm2(void);
+extern int X_sm4_ecb_crypt(int enc, const unsigned char *key,
+                           const unsigned char *in, unsigned char *out);
 
 /* shim  methods */
 extern int X_tscrypto_init();
