@@ -45,9 +45,11 @@ func NewHMACWithEngine(key []byte, digest DigestAlgo, e *Engine) (*HMAC, error) 
 	if e != nil {
 		cEngine = e.Engine()
 	}
-	if rc := C.X_HMAC_Init_ex(hmac.ctx, unsafe.Pointer(&key[0]), C.int(len(key)), md, cEngine); rc != 1 {
+	var eb ErrBuf
+	if rc := C.X_HMAC_Init_ex_e(hmac.ctx, unsafe.Pointer(&key[0]), C.int(len(key)), md, cEngine,
+		(*C.char)(eb.Ptr()), C.size_t(eb.Len())); rc != 1 {
 		C.X_HMAC_CTX_free(hmac.ctx)
-		return nil, fmt.Errorf("failed to init HMAC_CTX: %w", PopError())
+		return nil, fmt.Errorf("failed to init HMAC_CTX: %w", eb.Err())
 	}
 
 	runtime.SetFinalizer(hmac, func(h *HMAC) { h.Close() })
@@ -62,15 +64,19 @@ func (h *HMAC) Write(data []byte) (int, error) {
 	if len(data) == 0 {
 		return 0, nil
 	}
-	if C.X_HMAC_Update(h.ctx, (*C.uchar)(unsafe.Pointer(&data[0])), C.size_t(len(data))) != 1 {
-		return 0, fmt.Errorf("failed to update HMAC: %w", PopError())
+	var eb ErrBuf
+	if C.X_HMAC_Update_e(h.ctx, (*C.uchar)(unsafe.Pointer(&data[0])), C.size_t(len(data)),
+		(*C.char)(eb.Ptr()), C.size_t(eb.Len())) != 1 {
+		return 0, fmt.Errorf("failed to update HMAC: %w", eb.Err())
 	}
 	return len(data), nil
 }
 
 func (h *HMAC) Reset() error {
-	if C.X_HMAC_Init_ex(h.ctx, nil, 0, nil, nil) != 1 {
-		return fmt.Errorf("failed to reset HMAC_CTX: %w", PopError())
+	var eb ErrBuf
+	if C.X_HMAC_Init_ex_e(h.ctx, nil, 0, nil, nil,
+		(*C.char)(eb.Ptr()), C.size_t(eb.Len())) != 1 {
+		return fmt.Errorf("failed to reset HMAC_CTX: %w", eb.Err())
 	}
 	return nil
 }
@@ -78,9 +84,11 @@ func (h *HMAC) Reset() error {
 func (h *HMAC) Final() ([]byte, error) {
 	mdLength := C.X_EVP_MD_size(h.md)
 	result := make([]byte, mdLength)
-	if rc := C.X_HMAC_Final(h.ctx, (*C.uchar)(unsafe.Pointer(&result[0])),
-		(*C.uint)(unsafe.Pointer(&mdLength))); rc != 1 {
-		return nil, fmt.Errorf("failed to final HMAC: %w", PopError())
+	var eb ErrBuf
+	if rc := C.X_HMAC_Final_e(h.ctx, (*C.uchar)(unsafe.Pointer(&result[0])),
+		(*C.uint)(unsafe.Pointer(&mdLength)),
+		(*C.char)(eb.Ptr()), C.size_t(eb.Len())); rc != 1 {
+		return nil, fmt.Errorf("failed to final HMAC: %w", eb.Err())
 	}
 	return result, h.Reset()
 }

@@ -54,11 +54,10 @@ func get_ssl_ctx_idx() C.int {
 }
 
 func newCtx(method *C.SSL_METHOD) (*Ctx, error) {
-	runtime.LockOSThread()
-	defer runtime.UnlockOSThread()
-	sslCtx := C.SSL_CTX_new(method)
+	var eb crypto.ErrBuf
+	sslCtx := C.X_SSL_CTX_new_e(method, (*C.char)(eb.Ptr()), C.size_t(eb.Len()))
 	if sslCtx == nil {
-		return nil, fmt.Errorf("failed to create SSL CTX: %w", crypto.PopError())
+		return nil, fmt.Errorf("failed to create SSL CTX: %w", eb.Err())
 	}
 	ctx := &Ctx{ctx: sslCtx}
 	// Bypass go vet check, possibly passing Go type with embedded pointer to C
@@ -190,17 +189,16 @@ func NewCtxFromFiles(certFile string, keyFile string) (*Ctx, error) {
 // SetEllipticCurve sets the elliptic curve used by the SSL context to
 // enable an ECDH cipher suite to be selected during the handshake.
 func (ctx *Ctx) SetEllipticCurve(curve crypto.EllipticCurve) error {
-	runtime.LockOSThread()
-	defer runtime.UnlockOSThread()
-
-	key := C.EC_KEY_new_by_curve_name(C.int(curve))
+	var eb crypto.ErrBuf
+	key := C.X_EC_KEY_new_by_curve_name_e(C.int(curve), (*C.char)(eb.Ptr()), C.size_t(eb.Len()))
 	if key == nil {
-		return fmt.Errorf("failed to create ec key: %w", crypto.PopError())
+		return fmt.Errorf("failed to create ec key: %w", eb.Err())
 	}
 	defer C.EC_KEY_free(key)
 
-	if int(C.X_SSL_CTX_set_tmp_ecdh(ctx.ctx, key)) != 1 {
-		return fmt.Errorf("failed to set temp ecdh: %w", crypto.PopError())
+	if int(C.X_SSL_CTX_set_tmp_ecdh_e(ctx.ctx, key,
+		(*C.char)(eb.Ptr()), C.size_t(eb.Len()))) != 1 {
+		return fmt.Errorf("failed to set temp ecdh: %w", eb.Err())
 	}
 
 	return nil
@@ -209,11 +207,11 @@ func (ctx *Ctx) SetEllipticCurve(curve crypto.EllipticCurve) error {
 // UseSignCertificate configures the context to present the given sign certificate to
 // peers.
 func (ctx *Ctx) UseSignCertificate(cert *crypto.Certificate) error {
-	runtime.LockOSThread()
-	defer runtime.UnlockOSThread()
 	ctx.cert = cert
-	if int(C.SSL_CTX_use_sign_certificate(ctx.ctx, (*C.X509)(cert.GetCert()))) != 1 {
-		return fmt.Errorf("failed to set sign cert: %w", crypto.PopError())
+	var eb crypto.ErrBuf
+	if int(C.X_SSL_CTX_use_sign_certificate_e(ctx.ctx, (*C.X509)(cert.GetCert()),
+		(*C.char)(eb.Ptr()), C.size_t(eb.Len()))) != 1 {
+		return fmt.Errorf("failed to set sign cert: %w", eb.Err())
 	}
 	return nil
 }
@@ -221,11 +219,11 @@ func (ctx *Ctx) UseSignCertificate(cert *crypto.Certificate) error {
 // UseEncryptCertificate configures the context to present the given encrypt certificate to
 // peers.
 func (ctx *Ctx) UseEncryptCertificate(cert *crypto.Certificate) error {
-	runtime.LockOSThread()
-	defer runtime.UnlockOSThread()
 	ctx.encCert = cert
-	if int(C.SSL_CTX_use_enc_certificate(ctx.ctx, (*C.X509)(cert.GetCert()))) != 1 {
-		return fmt.Errorf("failed to set enc cert: %w", crypto.PopError())
+	var eb crypto.ErrBuf
+	if int(C.X_SSL_CTX_use_enc_certificate_e(ctx.ctx, (*C.X509)(cert.GetCert()),
+		(*C.char)(eb.Ptr()), C.size_t(eb.Len()))) != 1 {
+		return fmt.Errorf("failed to set enc cert: %w", eb.Err())
 	}
 	return nil
 }
@@ -233,11 +231,11 @@ func (ctx *Ctx) UseEncryptCertificate(cert *crypto.Certificate) error {
 // UseCertificate configures the context to present the given certificate to
 // peers.
 func (ctx *Ctx) UseCertificate(cert *crypto.Certificate) error {
-	runtime.LockOSThread()
-	defer runtime.UnlockOSThread()
 	ctx.cert = cert
-	if int(C.SSL_CTX_use_certificate(ctx.ctx, (*C.X509)(cert.GetCert()))) != 1 {
-		return fmt.Errorf("failed to set cert: %w", crypto.PopError())
+	var eb crypto.ErrBuf
+	if int(C.X_SSL_CTX_use_certificate_e(ctx.ctx, (*C.X509)(cert.GetCert()),
+		(*C.char)(eb.Ptr()), C.size_t(eb.Len()))) != 1 {
+		return fmt.Errorf("failed to set cert: %w", eb.Err())
 	}
 	return nil
 }
@@ -245,11 +243,11 @@ func (ctx *Ctx) UseCertificate(cert *crypto.Certificate) error {
 // AddChainCertificate adds a certificate to the chain presented in the
 // handshake.
 func (ctx *Ctx) AddChainCertificate(cert *crypto.Certificate) error {
-	runtime.LockOSThread()
-	defer runtime.UnlockOSThread()
 	ctx.chain = append(ctx.chain, cert)
-	if int(C.X_SSL_CTX_add_extra_chain_cert(ctx.ctx, (*C.X509)(cert.GetCert()))) != 1 {
-		return fmt.Errorf("failed to set chain cert: %w", crypto.PopError())
+	var eb crypto.ErrBuf
+	if int(C.X_SSL_CTX_add_extra_chain_cert_e(ctx.ctx, (*C.X509)(cert.GetCert()),
+		(*C.char)(eb.Ptr()), C.size_t(eb.Len()))) != 1 {
+		return fmt.Errorf("failed to set chain cert: %w", eb.Err())
 	}
 	// OpenSSL takes ownership via SSL_CTX_add_extra_chain_cert
 	runtime.SetFinalizer(cert, nil)
@@ -259,11 +257,11 @@ func (ctx *Ctx) AddChainCertificate(cert *crypto.Certificate) error {
 // UseSignPrivateKey configures the context to use the given sign private key for SSL
 // handshakes.
 func (ctx *Ctx) UseSignPrivateKey(key crypto.PrivateKey) error {
-	runtime.LockOSThread()
-	defer runtime.UnlockOSThread()
 	ctx.key = key
-	if int(C.SSL_CTX_use_sign_PrivateKey(ctx.ctx, (*C.EVP_PKEY)(key.EvpPKey()))) != 1 {
-		return fmt.Errorf("failed to set sign private key: %w", crypto.PopError())
+	var eb crypto.ErrBuf
+	if int(C.X_SSL_CTX_use_sign_PrivateKey_e(ctx.ctx, (*C.EVP_PKEY)(key.EvpPKey()),
+		(*C.char)(eb.Ptr()), C.size_t(eb.Len()))) != 1 {
+		return fmt.Errorf("failed to set sign private key: %w", eb.Err())
 	}
 	return nil
 }
@@ -271,11 +269,11 @@ func (ctx *Ctx) UseSignPrivateKey(key crypto.PrivateKey) error {
 // UseEncryptPrivateKey configures the context to use the given encrypt private key for SSL
 // handshakes.
 func (ctx *Ctx) UseEncryptPrivateKey(key crypto.PrivateKey) error {
-	runtime.LockOSThread()
-	defer runtime.UnlockOSThread()
 	ctx.encKey = key
-	if int(C.SSL_CTX_use_enc_PrivateKey(ctx.ctx, (*C.EVP_PKEY)(key.EvpPKey()))) != 1 {
-		return fmt.Errorf("failed to set enc private key: %w", crypto.PopError())
+	var eb crypto.ErrBuf
+	if int(C.X_SSL_CTX_use_enc_PrivateKey_e(ctx.ctx, (*C.EVP_PKEY)(key.EvpPKey()),
+		(*C.char)(eb.Ptr()), C.size_t(eb.Len()))) != 1 {
+		return fmt.Errorf("failed to set enc private key: %w", eb.Err())
 	}
 	return nil
 }
@@ -283,11 +281,11 @@ func (ctx *Ctx) UseEncryptPrivateKey(key crypto.PrivateKey) error {
 // UsePrivateKey configures the context to use the given private key for SSL
 // handshakes.
 func (ctx *Ctx) UsePrivateKey(key crypto.PrivateKey) error {
-	runtime.LockOSThread()
-	defer runtime.UnlockOSThread()
 	ctx.key = key
-	if int(C.SSL_CTX_use_PrivateKey(ctx.ctx, (*C.EVP_PKEY)(key.EvpPKey()))) != 1 {
-		return fmt.Errorf("failed to set private key: %w", crypto.PopError())
+	var eb crypto.ErrBuf
+	if int(C.X_SSL_CTX_use_PrivateKey_e(ctx.ctx, (*C.EVP_PKEY)(key.EvpPKey()),
+		(*C.char)(eb.Ptr()), C.size_t(eb.Len()))) != 1 {
+		return fmt.Errorf("failed to set private key: %w", eb.Err())
 	}
 	return nil
 }
@@ -301,9 +299,10 @@ type CertificateStore struct {
 
 // NewCertificateStore Allocate a new, empty CertificateStore
 func NewCertificateStore() (*CertificateStore, error) {
-	s := C.X509_STORE_new()
+	var eb crypto.ErrBuf
+	s := C.X_X509_STORE_new_e((*C.char)(eb.Ptr()), C.size_t(eb.Len()))
 	if s == nil {
-		return nil, fmt.Errorf("failed to create X509_STORE: %w", crypto.PopError())
+		return nil, fmt.Errorf("failed to create X509_STORE: %w", eb.Err())
 	}
 	store := &CertificateStore{store: s, ctx: nil, certs: nil}
 	runtime.SetFinalizer(store, func(s *CertificateStore) {
@@ -343,11 +342,10 @@ func (ctx *Ctx) GetCertificateStore() *CertificateStore {
 // SetDHParameters sets the DH group (DH parameters) used to
 // negotiate an emphemeral DH key during handshaking.
 func (ctx *Ctx) SetDHParameters(dh *crypto.DH) error {
-	runtime.LockOSThread()
-	defer runtime.UnlockOSThread()
-
-	if int(C.X_SSL_CTX_set_tmp_dh(ctx.ctx, (*C.DH)(dh.GetDH()))) != 1 {
-		return fmt.Errorf("failed to set temp dh: %w", crypto.PopError())
+	var eb crypto.ErrBuf
+	if int(C.X_SSL_CTX_set_tmp_dh_e(ctx.ctx, (*C.DH)(dh.GetDH()),
+		(*C.char)(eb.Ptr()), C.size_t(eb.Len()))) != 1 {
+		return fmt.Errorf("failed to set temp dh: %w", eb.Err())
 	}
 	return nil
 }
@@ -355,11 +353,11 @@ func (ctx *Ctx) SetDHParameters(dh *crypto.DH) error {
 // AddCertificate marks the provided Certificate as a trusted certificate in
 // the given CertificateStore.
 func (s *CertificateStore) AddCertificate(cert *crypto.Certificate) error {
-	runtime.LockOSThread()
-	defer runtime.UnlockOSThread()
 	s.certs = append(s.certs, cert)
-	if int(C.X509_STORE_add_cert(s.store, (*C.X509)(cert.GetCert()))) != 1 {
-		return fmt.Errorf("failed to add cert: %w", crypto.PopError())
+	var eb crypto.ErrBuf
+	if int(C.X_X509_STORE_add_cert_e(s.store, (*C.X509)(cert.GetCert()),
+		(*C.char)(eb.Ptr()), C.size_t(eb.Len()))) != 1 {
+		return fmt.Errorf("failed to add cert: %w", eb.Err())
 	}
 	return nil
 }
@@ -409,16 +407,17 @@ func (ctx *CertificateStoreCtx) GetCurrentCert() *crypto.Certificate {
 // See http://www.openssl.org/docs/ssl/SSL_CTX_load_verify_locations.html for
 // more.
 func (ctx *Ctx) LoadVerifyLocations(caFile string, caPath string) error {
-	runtime.LockOSThread()
-	defer runtime.UnlockOSThread()
 	var cCaFile, cCaPath *C.char
+	var eb crypto.ErrBuf
 
 	if caPath == "" && caFile == "" {
-		if C.SSL_CTX_set_default_verify_file(ctx.ctx) <= 0 {
-			return fmt.Errorf("failed to set default verify file: %w", crypto.PopError())
+		if C.X_SSL_CTX_set_default_verify_file_e(ctx.ctx,
+			(*C.char)(eb.Ptr()), C.size_t(eb.Len())) <= 0 {
+			return fmt.Errorf("failed to set default verify file: %w", eb.Err())
 		}
-		if C.SSL_CTX_set_default_verify_dir(ctx.ctx) <= 0 {
-			return fmt.Errorf("failed to set default verify dir: %w", crypto.PopError())
+		if C.X_SSL_CTX_set_default_verify_dir_e(ctx.ctx,
+			(*C.char)(eb.Ptr()), C.size_t(eb.Len())) <= 0 {
+			return fmt.Errorf("failed to set default verify dir: %w", eb.Err())
 		}
 
 		return nil
@@ -434,8 +433,9 @@ func (ctx *Ctx) LoadVerifyLocations(caFile string, caPath string) error {
 		defer C.free(unsafe.Pointer(cCaPath))
 	}
 
-	if C.SSL_CTX_load_verify_locations(ctx.ctx, cCaFile, cCaPath) <= 0 {
-		return fmt.Errorf("failed to load verify locations: %w", crypto.PopError())
+	if C.X_SSL_CTX_load_verify_locations_e(ctx.ctx, cCaFile, cCaPath,
+		(*C.char)(eb.Ptr()), C.size_t(eb.Len())) <= 0 {
+		return fmt.Errorf("failed to load verify locations: %w", eb.Err())
 	}
 	return nil
 }
@@ -623,23 +623,24 @@ func (ctx *Ctx) SetClientALPNProtos(protos []string) error {
 	defer C.free(unsafe.Pointer(cProtoList)) // Ensure memory is freed after use
 
 	// Call the C function to set the ALPN protocols
-	ret := C.SSL_CTX_set_alpn_protos(ctx.ctx, cProtoList, C.uint(len(protoList)))
+	var eb crypto.ErrBuf
+	ret := C.X_SSL_CTX_set_alpn_protos_e(ctx.ctx, cProtoList, C.uint(len(protoList)),
+		(*C.char)(eb.Ptr()), C.size_t(eb.Len()))
 	if ret != 0 {
-		return fmt.Errorf("failed to set ALPN protocols: %w", crypto.PopError())
+		return fmt.Errorf("failed to set ALPN protocols: %w", eb.Err())
 	}
 	return nil
 }
 
 func (ctx *Ctx) SetSessionID(sessionID []byte) error {
-	runtime.LockOSThread()
-	defer runtime.UnlockOSThread()
 	var ptr *C.uchar
 	if len(sessionID) > 0 {
 		ptr = (*C.uchar)(unsafe.Pointer(&sessionID[0]))
 	}
-	if int(C.SSL_CTX_set_session_id_context(ctx.ctx, ptr,
-		C.uint(len(sessionID)))) == 0 {
-		return fmt.Errorf("failed to set session id ctx: %w", crypto.PopError())
+	var eb crypto.ErrBuf
+	if int(C.X_SSL_CTX_set_session_id_context_e(ctx.ctx, ptr, C.uint(len(sessionID)),
+		(*C.char)(eb.Ptr()), C.size_t(eb.Len()))) == 0 {
+		return fmt.Errorf("failed to set session id ctx: %w", eb.Err())
 	}
 	return nil
 }
@@ -648,27 +649,25 @@ func (ctx *Ctx) SetSessionID(sessionID []byte) error {
 // described at http://www.openssl.org/docs/apps/ciphers.html, but see
 // http://www.openssl.org/docs/ssl/SSL_CTX_set_cipher_list.html for more.
 func (ctx *Ctx) SetCipherList(list string) error {
-	runtime.LockOSThread()
-	defer runtime.UnlockOSThread()
-
 	clist := C.CString(list)
 	defer C.free(unsafe.Pointer(clist))
 
-	if int(C.SSL_CTX_set_cipher_list(ctx.ctx, clist)) == 0 {
-		return fmt.Errorf("failed to set cipher list: %w", crypto.PopError())
+	var eb crypto.ErrBuf
+	if int(C.X_SSL_CTX_set_cipher_list_e(ctx.ctx, clist,
+		(*C.char)(eb.Ptr()), C.size_t(eb.Len()))) == 0 {
+		return fmt.Errorf("failed to set cipher list: %w", eb.Err())
 	}
 	return nil
 }
 
 func (ctx *Ctx) SetCipherSuites(suites string) error {
-	runtime.LockOSThread()
-	defer runtime.UnlockOSThread()
-
 	csuits := C.CString(suites)
 	defer C.free(unsafe.Pointer(csuits))
 
-	if int(C.SSL_CTX_set_ciphersuites(ctx.ctx, csuits)) == 0 {
-		return fmt.Errorf("failed to set ciphersuites: %w", crypto.PopError())
+	var eb crypto.ErrBuf
+	if int(C.X_SSL_CTX_set_ciphersuites_e(ctx.ctx, csuits,
+		(*C.char)(eb.Ptr()), C.size_t(eb.Len()))) == 0 {
+		return fmt.Errorf("failed to set ciphersuites: %w", eb.Err())
 	}
 	return nil
 }

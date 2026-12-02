@@ -29,6 +29,7 @@ import (
 
 	"github.com/tongsuo-project/tongsuo-go-sdk/crypto"
 	"github.com/tongsuo-project/tongsuo-go-sdk/utils"
+	"syscall"
 )
 
 var (
@@ -101,11 +102,10 @@ const (
 )
 
 func newSSL(ctx *C.SSL_CTX) (*C.SSL, error) {
-	runtime.LockOSThread()
-	defer runtime.UnlockOSThread()
-	ssl := C.SSL_new(ctx)
+	var eb crypto.ErrBuf
+	ssl := C.X_SSL_new_e(ctx, (*C.char)(eb.Ptr()), C.size_t(eb.Len()))
 	if ssl == nil {
-		return nil, fmt.Errorf("failed to create SSL: %w", crypto.PopError())
+		return nil, fmt.Errorf("failed to create SSL: %w", eb.Err())
 	}
 
 	return ssl, nil
@@ -239,8 +239,7 @@ func (c *Conn) flushOutputBuffer() error {
 	return nil
 }
 
-func (c *Conn) getErrorHandler(rv C.int, errno error) func() error {
-	errcode := C.SSL_get_error(c.ssl, rv)
+func (c *Conn) getErrorHandler(rv C.int, errcode C.int, errno error, sslErr error) func() error {
 	switch errcode {
 	case C.SSL_ERROR_ZERO_RETURN:
 		return func() error {
@@ -296,16 +295,23 @@ func (c *Conn) getErrorHandler(rv C.int, errno error) func() error {
 			case -1:
 				err = errno
 			default:
-				err = crypto.PopError()
+				err = sslErrOrPop(sslErr)
 			}
 		} else {
-			err = crypto.PopError()
+			err = sslErrOrPop(sslErr)
 		}
 		return func() error { return fmt.Errorf("syscall error: %w", err) }
 	default:
-		err := crypto.PopError()
+		err := sslErrOrPop(sslErr)
 		return func() error { return fmt.Errorf("SSL error: %w", err) }
 	}
+}
+
+func sslErrOrPop(e error) error {
+	if e != nil {
+		return e
+	}
+	return crypto.PopError()
 }
 
 func (c *Conn) handleError(errcb func() error) error {
@@ -323,15 +329,19 @@ func (c *Conn) handshake() func() error {
 		return func() error { return io.ErrUnexpectedEOF }
 	}
 
-	runtime.LockOSThread()
-	defer runtime.UnlockOSThread()
-
-	rv, errno := C.SSL_do_handshake(c.ssl)
+	var errcode, cerrno C.int
+	var eb crypto.ErrBuf
+	rv := C.X_SSL_do_handshake_e(c.ssl, &errcode, &cerrno,
+		(*C.char)(eb.Ptr()), C.size_t(eb.Len()))
 	if rv > 0 {
 		return nil
 	}
 
-	return c.getErrorHandler(rv, errno)
+	var errno error
+	if cerrno != 0 {
+		errno = syscall.Errno(cerrno)
+	}
+	return c.getErrorHandler(rv, errcode, errno, eb.Err())
 }
 
 // Handshake performs an SSL handshake. If a handshake is not manually
@@ -418,11 +428,15 @@ func (c *Conn) ConnectionState() ConnectionState {
 func (c *Conn) shutdown() func() error {
 	c.mtx.Lock()
 	defer c.mtx.Unlock()
-	runtime.LockOSThread()
-	defer runtime.UnlockOSThread()
-	rv, errno := C.SSL_shutdown(c.ssl)
+	var errcode, cerrno C.int
+	var eb crypto.ErrBuf
+	rv := C.X_SSL_shutdown_e(c.ssl, &errcode, &cerrno, (*C.char)(eb.Ptr()), C.size_t(eb.Len()))
 	if rv > 0 {
 		return nil
+	}
+	var errno error
+	if cerrno != 0 {
+		errno = syscall.Errno(cerrno)
 	}
 	if rv == 0 {
 		// The OpenSSL docs say that in this case, the shutdown is not
@@ -437,7 +451,7 @@ func (c *Conn) shutdown() func() error {
 		return nil
 	}
 
-	return c.getErrorHandler(rv, errno)
+	return c.getErrorHandler(rv, errcode, errno, eb.Err())
 }
 
 func (c *Conn) shutdownLoop() error {
@@ -494,13 +508,18 @@ func (c *Conn) read(buf []byte) (int, func() error) {
 	if c.isShutdown {
 		return 0, func() error { return io.EOF }
 	}
-	runtime.LockOSThread()
-	defer runtime.UnlockOSThread()
-	rv, errno := C.SSL_read(c.ssl, unsafe.Pointer(&buf[0]), C.int(len(buf)))
+	var errcode, cerrno C.int
+	var eb crypto.ErrBuf
+	rv := C.X_SSL_read_e(c.ssl, unsafe.Pointer(&buf[0]), C.int(len(buf)), &errcode, &cerrno,
+		(*C.char)(eb.Ptr()), C.size_t(eb.Len()))
 	if rv > 0 {
 		return int(rv), nil
 	}
-	return 0, c.getErrorHandler(rv, errno)
+	var errno error
+	if cerrno != 0 {
+		errno = syscall.Errno(cerrno)
+	}
+	return 0, c.getErrorHandler(rv, errcode, errno, eb.Err())
 }
 
 // Read reads up to len(buf) bytes into buf. It returns the number of bytes read
@@ -537,15 +556,19 @@ func (c *Conn) write(buf []byte) (int, func() error) {
 		err := fmt.Errorf("connection closed: %w", crypto.ErrShutdown)
 		return 0, func() error { return err }
 	}
-	runtime.LockOSThread()
-	defer runtime.UnlockOSThread()
 
-	rv, errno := C.SSL_write(c.ssl, unsafe.Pointer(&buf[0]), C.int(len(buf)))
+	var errcode, cerrno C.int
+	var eb crypto.ErrBuf
+	rv := C.X_SSL_write_e(c.ssl, unsafe.Pointer(&buf[0]), C.int(len(buf)), &errcode, &cerrno,
+		(*C.char)(eb.Ptr()), C.size_t(eb.Len()))
 	if rv > 0 {
 		return int(rv), nil
 	}
-
-	return 0, c.getErrorHandler(rv, errno)
+	var errno error
+	if cerrno != 0 {
+		errno = syscall.Errno(cerrno)
+	}
+	return 0, c.getErrorHandler(rv, errcode, errno, eb.Err())
 }
 
 // Write will encrypt the contents of b and write it to the underlying stream.
@@ -632,10 +655,10 @@ func (c *Conn) UnderlyingConn() net.Conn {
 func (c *Conn) SetTLSExtHostName(name string) error {
 	cname := C.CString(name)
 	defer C.free(unsafe.Pointer(cname))
-	runtime.LockOSThread()
-	defer runtime.UnlockOSThread()
-	if C.X_SSL_set_tlsext_host_name(c.ssl, cname) == 0 {
-		return fmt.Errorf("failed to set TLS host name: %w", crypto.PopError())
+	var eb crypto.ErrBuf
+	if C.X_SSL_set_tlsext_host_name_e(c.ssl, cname,
+		(*C.char)(eb.Ptr()), C.size_t(eb.Len())) == 0 {
+		return fmt.Errorf("failed to set TLS host name: %w", eb.Err())
 	}
 	return nil
 }
@@ -649,8 +672,6 @@ func (c *Conn) SessionReused() bool {
 }
 
 func (c *Conn) GetSession() ([]byte, error) {
-	runtime.LockOSThread()
-	defer runtime.UnlockOSThread()
 
 	// get1 increases the refcount of the session, so we have to free it.
 	session := C.SSL_get1_session(c.ssl)
@@ -677,9 +698,6 @@ func (c *Conn) GetSession() ([]byte, error) {
 }
 
 func (c *Conn) setSession(session []byte) error {
-	runtime.LockOSThread()
-	defer runtime.UnlockOSThread()
-
 	if len(session) == 0 {
 		return fmt.Errorf("session is empty: %w", crypto.ErrEmptySession)
 	}
@@ -688,15 +706,17 @@ func (c *Conn) setSession(session []byte) error {
 	defer C.free(cSession)
 
 	ptr := (*C.uchar)(cSession)
-	sess := C.d2i_SSL_SESSION(nil, &ptr, C.long(len(session)))
+	var eb crypto.ErrBuf
+	sess := C.X_d2i_SSL_SESSION_e(&ptr, C.long(len(session)),
+		(*C.char)(eb.Ptr()), C.size_t(eb.Len()))
 	if sess == nil {
-		return fmt.Errorf("unable to load session: %w", crypto.PopError())
+		return fmt.Errorf("unable to load session: %w", eb.Err())
 	}
 	defer C.SSL_SESSION_free(sess)
 
-	ret := C.SSL_set_session(c.ssl, sess)
-	if ret != 1 {
-		return fmt.Errorf("unable to set session: %w", crypto.PopError())
+	if C.X_SSL_set_session_e(c.ssl, sess,
+		(*C.char)(eb.Ptr()), C.size_t(eb.Len())) != 1 {
+		return fmt.Errorf("unable to set session: %w", eb.Err())
 	}
 	return nil
 }

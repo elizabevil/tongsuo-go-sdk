@@ -158,6 +158,7 @@ func (key *pKey) Public() PublicKey {
 func (key *pKey) SignPKCS1v15(method Method, data []byte) ([]byte, error) {
 	ctx := C.X_EVP_MD_CTX_new()
 	defer C.X_EVP_MD_CTX_free(ctx)
+	var eb ErrBuf
 
 	if key.KeyType() == KeyTypeED25519 {
 		// do ED specific one-shot sign
@@ -165,36 +166,41 @@ func (key *pKey) SignPKCS1v15(method Method, data []byte) ([]byte, error) {
 			return nil, ErrNilParameter
 		}
 
-		if C.X_EVP_DigestSignInit(ctx, nil, nil, nil, key.key) != 1 {
-			return nil, PopError()
+		if C.X_EVP_DigestSignInit_e(ctx, nil, nil, nil, key.key,
+			(*C.char)(eb.Ptr()), C.size_t(eb.Len())) != 1 {
+			return nil, eb.Err()
 		}
 
 		var sigblen C.size_t = C.size_t(C.X_EVP_PKEY_size(key.key))
 		sig := make([]byte, sigblen)
 
-		if C.X_EVP_DigestSign(ctx, (*C.uchar)(unsafe.Pointer(&sig[0])), &sigblen, (*C.uchar)(unsafe.Pointer(&data[0])),
-			C.size_t(len(data))) != 1 {
-			return nil, PopError()
+		if C.X_EVP_DigestSign_e(ctx, (*C.uchar)(unsafe.Pointer(&sig[0])), &sigblen,
+			(*C.uchar)(unsafe.Pointer(&data[0])), C.size_t(len(data)),
+			(*C.char)(eb.Ptr()), C.size_t(eb.Len())) != 1 {
+			return nil, eb.Err()
 		}
 
 		return sig[:sigblen], nil
 	}
 
-	if C.X_EVP_DigestSignInit(ctx, nil, method, nil, key.key) != 1 {
-		return nil, PopError()
+	if C.X_EVP_DigestSignInit_e(ctx, nil, method, nil, key.key,
+		(*C.char)(eb.Ptr()), C.size_t(eb.Len())) != 1 {
+		return nil, eb.Err()
 	}
 
 	if len(data) > 0 {
-		if C.X_EVP_DigestSignUpdate(ctx, unsafe.Pointer(&data[0]), C.size_t(len(data))) != 1 {
-			return nil, PopError()
+		if C.X_EVP_DigestSignUpdate_e(ctx, unsafe.Pointer(&data[0]), C.size_t(len(data)),
+			(*C.char)(eb.Ptr()), C.size_t(eb.Len())) != 1 {
+			return nil, eb.Err()
 		}
 	}
 
 	var sigblen C.size_t = C.size_t(C.X_EVP_PKEY_size(key.key))
 	sig := make([]byte, sigblen)
 
-	if C.X_EVP_DigestSignFinal(ctx, (*C.uchar)(unsafe.Pointer(&sig[0])), &sigblen) != 1 {
-		return nil, PopError()
+	if C.X_EVP_DigestSignFinal_e(ctx, (*C.uchar)(unsafe.Pointer(&sig[0])), &sigblen,
+		(*C.char)(eb.Ptr()), C.size_t(eb.Len())) != 1 {
+		return nil, eb.Err()
 	}
 
 	return sig[:sigblen], nil
@@ -203,6 +209,7 @@ func (key *pKey) SignPKCS1v15(method Method, data []byte) ([]byte, error) {
 func (key *pKey) VerifyPKCS1v15(method Method, data, sig []byte) error {
 	ctx := C.X_EVP_MD_CTX_new()
 	defer C.X_EVP_MD_CTX_free(ctx)
+	var eb ErrBuf
 
 	if key.KeyType() == KeyTypeED25519 {
 		// do ED specific one-shot sign
@@ -211,30 +218,35 @@ func (key *pKey) VerifyPKCS1v15(method Method, data, sig []byte) error {
 			return ErrNilParameter
 		}
 
-		if C.X_EVP_DigestVerifyInit(ctx, nil, nil, nil, key.key) != 1 {
-			return PopError()
+		if C.X_EVP_DigestVerifyInit_e(ctx, nil, nil, nil, key.key,
+			(*C.char)(eb.Ptr()), C.size_t(eb.Len())) != 1 {
+			return eb.Err()
 		}
 
-		if C.X_EVP_DigestVerify(ctx, ((*C.uchar)(unsafe.Pointer(&sig[0]))), C.size_t(len(sig)),
-			(*C.uchar)(unsafe.Pointer(&data[0])), C.size_t(len(data))) != 1 {
-			return PopError()
+		if C.X_EVP_DigestVerify_e(ctx, (*C.uchar)(unsafe.Pointer(&sig[0])), C.size_t(len(sig)),
+			(*C.uchar)(unsafe.Pointer(&data[0])), C.size_t(len(data)),
+			(*C.char)(eb.Ptr()), C.size_t(eb.Len())) != 1 {
+			return eb.Err()
 		}
 
 		return nil
 	}
 
-	if C.X_EVP_DigestVerifyInit(ctx, nil, method, nil, key.key) != 1 {
-		return PopError()
+	if C.X_EVP_DigestVerifyInit_e(ctx, nil, method, nil, key.key,
+		(*C.char)(eb.Ptr()), C.size_t(eb.Len())) != 1 {
+		return eb.Err()
 	}
 
 	if len(data) > 0 {
-		if C.X_EVP_DigestVerifyUpdate(ctx, unsafe.Pointer(&data[0]), C.size_t(len(data))) != 1 {
-			return PopError()
+		if C.X_EVP_DigestVerifyUpdate_e(ctx, unsafe.Pointer(&data[0]), C.size_t(len(data)),
+			(*C.char)(eb.Ptr()), C.size_t(eb.Len())) != 1 {
+			return eb.Err()
 		}
 	}
 
-	if C.X_EVP_DigestVerifyFinal(ctx, (*C.uchar)(unsafe.Pointer(&sig[0])), C.size_t(len(sig))) != 1 {
-		return PopError()
+	if C.X_EVP_DigestVerifyFinal_e(ctx, (*C.uchar)(unsafe.Pointer(&sig[0])), C.size_t(len(sig)),
+		(*C.char)(eb.Ptr()), C.size_t(eb.Len())) != 1 {
+		return eb.Err()
 	}
 
 	return nil
@@ -251,8 +263,10 @@ func (key *pKey) MarshalPKCS8PrivateKeyPEM() ([]byte, error) {
 	}
 	defer C.BIO_free(bio)
 
-	if C.PEM_write_bio_PKCS8PrivateKey(bio, key.key, nil, nil, 0, nil, nil) != 1 {
-		return nil, PopError()
+	var eb ErrBuf
+	if C.X_PEM_write_bio_PKCS8PrivateKey_e(bio, key.key, nil, nil, 0, nil, nil,
+		(*C.char)(eb.Ptr()), C.size_t(eb.Len())) != 1 {
+		return nil, eb.Err()
 	}
 
 	var ptr *C.char
@@ -266,23 +280,30 @@ func (key *pKey) MarshalPKCS8PrivateKeyPEM() ([]byte, error) {
 }
 
 func (key *pKey) Encrypt(data []byte) ([]byte, error) {
-	ctx := C.EVP_PKEY_CTX_new(key.key, nil)
+	var eb ErrBuf
+	ctx := C.X_EVP_PKEY_CTX_new_e(key.key, nil, (*C.char)(eb.Ptr()), C.size_t(eb.Len()))
+	if ctx == nil {
+		return nil, eb.Err()
+	}
 	defer C.EVP_PKEY_CTX_free(ctx)
 
-	if C.EVP_PKEY_encrypt_init(ctx) != 1 {
-		return nil, PopError()
+	if C.X_EVP_PKEY_encrypt_init_e(ctx, (*C.char)(eb.Ptr()), C.size_t(eb.Len())) != 1 {
+		return nil, eb.Err()
 	}
 
 	var enclen C.size_t
-	if C.EVP_PKEY_encrypt(ctx, nil, &enclen, (*C.uchar)(unsafe.Pointer(&data[0])), C.size_t(len(data))) != 1 {
-		return nil, PopError()
+	if C.X_EVP_PKEY_encrypt_e(ctx, nil, &enclen,
+		(*C.uchar)(unsafe.Pointer(&data[0])), C.size_t(len(data)),
+		(*C.char)(eb.Ptr()), C.size_t(eb.Len())) != 1 {
+		return nil, eb.Err()
 	}
 
 	enc := make([]byte, enclen)
 
-	if C.EVP_PKEY_encrypt(ctx, (*C.uchar)(unsafe.Pointer(&enc[0])), &enclen, (*C.uchar)(unsafe.Pointer(&data[0])),
-		C.size_t(len(data))) != 1 {
-		return nil, PopError()
+	if C.X_EVP_PKEY_encrypt_e(ctx, (*C.uchar)(unsafe.Pointer(&enc[0])), &enclen,
+		(*C.uchar)(unsafe.Pointer(&data[0])), C.size_t(len(data)),
+		(*C.char)(eb.Ptr()), C.size_t(eb.Len())) != 1 {
+		return nil, eb.Err()
 	}
 
 	return enc[:enclen], nil
@@ -295,20 +316,24 @@ func (key *pKey) Decrypt(data []byte) ([]byte, error) {
 	}
 	defer C.EVP_PKEY_CTX_free(ctx)
 
-	if C.EVP_PKEY_decrypt_init(ctx) != 1 {
-		return nil, PopError()
+	var eb ErrBuf
+	if C.X_EVP_PKEY_decrypt_init_e(ctx, (*C.char)(eb.Ptr()), C.size_t(eb.Len())) != 1 {
+		return nil, eb.Err()
 	}
 
 	var declen C.size_t
-	if C.EVP_PKEY_decrypt(ctx, nil, &declen, (*C.uchar)(unsafe.Pointer(&data[0])), C.size_t(len(data))) != 1 {
-		return nil, PopError()
+	if C.X_EVP_PKEY_decrypt_e(ctx, nil, &declen,
+		(*C.uchar)(unsafe.Pointer(&data[0])), C.size_t(len(data)),
+		(*C.char)(eb.Ptr()), C.size_t(eb.Len())) != 1 {
+		return nil, eb.Err()
 	}
 
 	dec := make([]byte, declen)
 
-	if C.EVP_PKEY_decrypt(ctx, (*C.uchar)(unsafe.Pointer(&dec[0])), &declen, (*C.uchar)(unsafe.Pointer(&data[0])),
-		C.size_t(len(data))) != 1 {
-		return nil, PopError()
+	if C.X_EVP_PKEY_decrypt_e(ctx, (*C.uchar)(unsafe.Pointer(&dec[0])), &declen,
+		(*C.uchar)(unsafe.Pointer(&data[0])), C.size_t(len(data)),
+		(*C.char)(eb.Ptr()), C.size_t(eb.Len())) != 1 {
+		return nil, eb.Err()
 	}
 
 	return dec[:declen], nil
@@ -324,14 +349,15 @@ func (key *pKey) MarshalPKCS1PrivateKeyPEM() ([]byte, error) {
 	// PEM_write_bio_PrivateKey_traditional will use the key-specific PKCS1
 	// format if one is available for that key type, otherwise it will encode
 	// to a PKCS8 key.
-	if int(C.X_PEM_write_bio_PrivateKey_traditional(bio, key.key, nil, nil,
-		C.int(0), nil, nil)) != 1 {
+	var eb ErrBuf
+	if int(C.X_PEM_write_bio_PrivateKey_traditional_e(bio, key.key, nil, nil,
+		C.int(0), nil, nil, (*C.char)(eb.Ptr()), C.size_t(eb.Len()))) != 1 {
 		// Ed25519 has no traditional PKCS#1 form on OpenSSL 3.x, so the PKCS8
 		// writer is used instead.
 		C.ERR_clear_error()
-		if int(C.PEM_write_bio_PrivateKey(bio, key.key, nil, nil,
-			C.int(0), nil, nil)) != 1 {
-			return nil, PopError()
+		if int(C.X_PEM_write_bio_PrivateKey_e(bio, key.key, nil, nil,
+			C.int(0), nil, nil, (*C.char)(eb.Ptr()), C.size_t(eb.Len()))) != 1 {
+			return nil, eb.Err()
 		}
 	}
 
@@ -350,8 +376,10 @@ func (key *pKey) MarshalPKCS1PrivateKeyDER() ([]byte, error) {
 	}
 	defer C.BIO_free(bio)
 
-	if int(C.i2d_PrivateKey_bio(bio, key.key)) != 1 {
-		return nil, PopError()
+	var eb ErrBuf
+	if int(C.X_i2d_PrivateKey_bio_e(bio, key.key,
+		(*C.char)(eb.Ptr()), C.size_t(eb.Len()))) != 1 {
+		return nil, eb.Err()
 	}
 
 	ret, err := io.ReadAll(asAnyBio(bio))
@@ -369,8 +397,10 @@ func (key *pKey) MarshalPKIXPublicKeyPEM() ([]byte, error) {
 	}
 	defer C.BIO_free(bio)
 
-	if int(C.PEM_write_bio_PUBKEY(bio, key.key)) != 1 {
-		return nil, PopError()
+	var eb ErrBuf
+	if int(C.X_PEM_write_bio_PUBKEY_e(bio, key.key,
+		(*C.char)(eb.Ptr()), C.size_t(eb.Len()))) != 1 {
+		return nil, eb.Err()
 	}
 
 	ret, err := io.ReadAll(asAnyBio(bio))
@@ -388,8 +418,10 @@ func (key *pKey) MarshalPKIXPublicKeyDER() ([]byte, error) {
 	}
 	defer C.BIO_free(bio)
 
-	if int(C.i2d_PUBKEY_bio(bio, key.key)) != 1 {
-		return nil, PopError()
+	var eb ErrBuf
+	if int(C.X_i2d_PUBKEY_bio_e(bio, key.key,
+		(*C.char)(eb.Ptr()), C.size_t(eb.Len()))) != 1 {
+		return nil, eb.Err()
 	}
 
 	ret, err := io.ReadAll(asAnyBio(bio))
@@ -412,9 +444,11 @@ func LoadPrivateKeyFromPEM(pemBlock []byte) (PrivateKey, error) {
 	}
 	defer C.BIO_free(bio)
 
-	key := C.PEM_read_bio_PrivateKey(bio, nil, nil, nil)
+	var eb ErrBuf
+	key := C.X_PEM_read_bio_PrivateKey_e(bio, nil, nil, nil,
+		(*C.char)(eb.Ptr()), C.size_t(eb.Len()))
 	if key == nil {
-		return nil, PopError()
+		return nil, eb.Err()
 	}
 
 	priKey := &pKey{key: key}
@@ -440,9 +474,11 @@ func LoadPrivateKeyFromPEMWithPassword(pemBlock []byte, password string) (
 	defer C.BIO_free(bio)
 	cs := C.CString(password)
 	defer C.free(unsafe.Pointer(cs))
-	key := C.PEM_read_bio_PrivateKey(bio, nil, nil, unsafe.Pointer(cs))
+	var eb ErrBuf
+	key := C.X_PEM_read_bio_PrivateKey_e(bio, nil, nil, unsafe.Pointer(cs),
+		(*C.char)(eb.Ptr()), C.size_t(eb.Len()))
 	if key == nil {
-		return nil, PopError()
+		return nil, eb.Err()
 	}
 
 	p := &pKey{key: key}
@@ -464,9 +500,11 @@ func LoadPrivateKeyFromDER(derBlock []byte) (PrivateKey, error) {
 	}
 	defer C.BIO_free(bio)
 
-	key := C.d2i_PrivateKey_bio(bio, nil)
+	var eb ErrBuf
+	key := C.X_d2i_PrivateKey_bio_e(bio, nil,
+		(*C.char)(eb.Ptr()), C.size_t(eb.Len()))
 	if key == nil {
-		return nil, PopError()
+		return nil, eb.Err()
 	}
 
 	p := &pKey{key: key}
@@ -496,9 +534,11 @@ func LoadPublicKeyFromPEM(pemBlock []byte) (PublicKey, error) {
 	}
 	defer C.BIO_free(bio)
 
-	key := C.PEM_read_bio_PUBKEY(bio, nil, nil, nil)
+	var eb ErrBuf
+	key := C.X_PEM_read_bio_PUBKEY_e(bio, nil, nil, nil,
+		(*C.char)(eb.Ptr()), C.size_t(eb.Len()))
 	if key == nil {
-		return nil, PopError()
+		return nil, eb.Err()
 	}
 
 	p := &pKey{key: key}
@@ -521,9 +561,11 @@ func LoadPublicKeyFromDER(derBlock []byte) (PublicKey, error) {
 	}
 	defer C.BIO_free(bio)
 
-	key := C.d2i_PUBKEY_bio(bio, nil)
+	var eb ErrBuf
+	key := C.X_d2i_PUBKEY_bio_e(bio, nil,
+		(*C.char)(eb.Ptr()), C.size_t(eb.Len()))
 	if key == nil {
-		return nil, PopError()
+		return nil, eb.Err()
 	}
 
 	p := &pKey{key: key}
@@ -542,17 +584,20 @@ func GenerateRSAKey(bits int) (PrivateKey, error) {
 
 // GenerateRSAKeyWithExponent generates a new RSA private key.
 func GenerateRSAKeyWithExponent(bits int, exponent int) (PrivateKey, error) {
-	rsa := C.RSA_generate_key(C.int(bits), C.ulong(exponent), nil, nil)
+	var eb ErrBuf
+	rsa := C.X_RSA_generate_key_e(C.int(bits), C.ulong(exponent), nil, nil,
+		(*C.char)(eb.Ptr()), C.size_t(eb.Len()))
 	if rsa == nil {
-		return nil, ErrMallocFailure
+		return nil, eb.Err()
 	}
 	key := C.X_EVP_PKEY_new()
 	if key == nil {
 		return nil, ErrMallocFailure
 	}
-	if C.X_EVP_PKEY_assign_charp(key, C.EVP_PKEY_RSA, (*C.char)(unsafe.Pointer(rsa))) != 1 {
+	if C.X_EVP_PKEY_assign_charp_e(key, C.EVP_PKEY_RSA, (*C.char)(unsafe.Pointer(rsa)),
+		(*C.char)(eb.Ptr()), C.size_t(eb.Len())) != 1 {
 		C.X_EVP_PKEY_free(key)
-		return nil, PopError()
+		return nil, eb.Err()
 	}
 	p := &pKey{key: key}
 	runtime.SetFinalizer(p, func(p *pKey) {
@@ -582,9 +627,10 @@ func GenerateECKey(curve EllipticCurve) (PrivateKey, error) {
 	// EVP_PKEY_Q_keygen yields a key of type EVP_PKEY_SM2, which X509_sign can
 	// use with SM3; a key generated through EVP_PKEY_CTX(EC) cannot.
 	if curve == SM2Curve {
-		key := C.X_EVP_PKEY_Q_keygen_sm2()
+		var ebSM2 ErrBuf
+		key := C.X_EVP_PKEY_Q_keygen_sm2_e((*C.char)(ebSM2.Ptr()), C.size_t(ebSM2.Len()))
 		if key == nil {
-			return nil, PopError()
+			return nil, ebSM2.Err()
 		}
 		privKey := &pKey{key: key}
 		runtime.SetFinalizer(privKey, func(p *pKey) {
@@ -593,39 +639,51 @@ func GenerateECKey(curve EllipticCurve) (PrivateKey, error) {
 		return privKey, nil
 	}
 
-	// Other curves: generate parameters, then the key
-	paramCtx := C.EVP_PKEY_CTX_new_id(C.EVP_PKEY_EC, nil)
+	// Create context for parameter generation
+	var eb ErrBuf
+	paramCtx := C.X_EVP_PKEY_CTX_new_id_e(C.EVP_PKEY_EC, nil,
+		(*C.char)(eb.Ptr()), C.size_t(eb.Len()))
 	if paramCtx == nil {
-		return nil, PopError()
+		return nil, eb.Err()
 	}
 	defer C.EVP_PKEY_CTX_free(paramCtx)
 
-	if int(C.EVP_PKEY_paramgen_init(paramCtx)) != 1 {
-		return nil, PopError()
-	}
-	if int(C.X_EVP_PKEY_CTX_set_ec_paramgen_curve_nid(paramCtx, C.int(curve))) != 1 {
-		return nil, PopError()
+	if int(C.X_EVP_PKEY_paramgen_init_e(paramCtx,
+		(*C.char)(eb.Ptr()), C.size_t(eb.Len()))) != 1 {
+		return nil, eb.Err()
 	}
 
+	// Set curve in EC parameter generation context
+	if int(C.X_EVP_PKEY_CTX_set_ec_paramgen_curve_nid_e(paramCtx, C.int(curve),
+		(*C.char)(eb.Ptr()), C.size_t(eb.Len()))) != 1 {
+		return nil, eb.Err()
+	}
+
+	// Create parameter object
 	var params *C.EVP_PKEY
-	if int(C.EVP_PKEY_paramgen(paramCtx, &params)) != 1 {
-		return nil, PopError()
+	if int(C.X_EVP_PKEY_paramgen_e(paramCtx, &params,
+		(*C.char)(eb.Ptr()), C.size_t(eb.Len()))) != 1 {
+		return nil, eb.Err()
 	}
 	defer C.EVP_PKEY_free(params)
 
-	keyCtx := C.EVP_PKEY_CTX_new(params, nil)
+	// Create context for the key generation
+	keyCtx := C.X_EVP_PKEY_CTX_new_e(params, nil,
+		(*C.char)(eb.Ptr()), C.size_t(eb.Len()))
 	if keyCtx == nil {
-		return nil, PopError()
+		return nil, eb.Err()
 	}
 	defer C.EVP_PKEY_CTX_free(keyCtx)
 
-	if int(C.EVP_PKEY_keygen_init(keyCtx)) != 1 {
-		return nil, PopError()
+	if int(C.X_EVP_PKEY_keygen_init_e(keyCtx,
+		(*C.char)(eb.Ptr()), C.size_t(eb.Len()))) != 1 {
+		return nil, eb.Err()
 	}
 
 	var key *C.EVP_PKEY
-	if int(C.EVP_PKEY_keygen(keyCtx, &key)) != 1 {
-		return nil, PopError()
+	if int(C.X_EVP_PKEY_keygen_e(keyCtx, &key,
+		(*C.char)(eb.Ptr()), C.size_t(eb.Len()))) != 1 {
+		return nil, eb.Err()
 	}
 
 	privKey := &pKey{key: key}
@@ -638,19 +696,23 @@ func GenerateECKey(curve EllipticCurve) (PrivateKey, error) {
 // GenerateED25519Key generates a Ed25519 key
 func GenerateED25519Key() (PrivateKey, error) {
 	// Key context
-	keyCtx := C.EVP_PKEY_CTX_new_id(C.X_EVP_PKEY_ED25519, nil)
+	var eb ErrBuf
+	keyCtx := C.X_EVP_PKEY_CTX_new_id_e(C.X_EVP_PKEY_ED25519, nil,
+		(*C.char)(eb.Ptr()), C.size_t(eb.Len()))
 	if keyCtx == nil {
-		return nil, PopError()
+		return nil, eb.Err()
 	}
 	defer C.EVP_PKEY_CTX_free(keyCtx)
 
 	// Generate the key
 	var privKey *C.EVP_PKEY
-	if int(C.EVP_PKEY_keygen_init(keyCtx)) != 1 {
-		return nil, PopError()
+	if int(C.X_EVP_PKEY_keygen_init_e(keyCtx,
+		(*C.char)(eb.Ptr()), C.size_t(eb.Len()))) != 1 {
+		return nil, eb.Err()
 	}
-	if int(C.EVP_PKEY_keygen(keyCtx, &privKey)) != 1 {
-		return nil, PopError()
+	if int(C.X_EVP_PKEY_keygen_e(keyCtx, &privKey,
+		(*C.char)(eb.Ptr()), C.size_t(eb.Len()))) != 1 {
+		return nil, eb.Err()
 	}
 
 	p := &pKey{key: privKey}

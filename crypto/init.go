@@ -72,5 +72,8 @@ func PopError() error {
 			C.GoString(C.ERR_reason_error_string(err))))
 	}
 
+	if len(errs) == 0 {
+		return errors.New("no openssl error detail")
+	}
 	return errors.New("error string: " + strings.Join(errs, "\n"))
 }
