@@ -409,6 +409,7 @@ func LoadCertificateFromPEM(pemBlock []byte) (*Certificate, error) {
 	var eb ErrBuf
 	cert := C.X_PEM_read_bio_X509_e(bio, nil, nil, nil,
 		(*C.char)(eb.Ptr()), C.size_t(eb.Len()))
+	runtime.KeepAlive(pemBlock)
 	C.BIO_free(bio)
 	if cert == nil {
 		return nil, eb.Err()

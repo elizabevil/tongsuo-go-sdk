@@ -46,6 +46,7 @@ func LoadDHParametersFromPEM(pemBlock []byte) (*DH, error) {
 	var eb ErrBuf
 	params := C.X_PEM_read_bio_DHparams_e(bio, nil, nil, nil,
 		(*C.char)(eb.Ptr()), C.size_t(eb.Len()))
+	runtime.KeepAlive(pemBlock)
 	if params == nil {
 		return nil, eb.Err()
 	}
