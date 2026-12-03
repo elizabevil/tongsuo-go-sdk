@@ -447,6 +447,7 @@ func LoadPrivateKeyFromPEM(pemBlock []byte) (PrivateKey, error) {
 	var eb ErrBuf
 	key := C.X_PEM_read_bio_PrivateKey_e(bio, nil, nil, nil,
 		(*C.char)(eb.Ptr()), C.size_t(eb.Len()))
+	runtime.KeepAlive(pemBlock)
 	if key == nil {
 		return nil, eb.Err()
 	}
@@ -477,6 +478,7 @@ func LoadPrivateKeyFromPEMWithPassword(pemBlock []byte, password string) (
 	var eb ErrBuf
 	key := C.X_PEM_read_bio_PrivateKey_e(bio, nil, nil, unsafe.Pointer(cs),
 		(*C.char)(eb.Ptr()), C.size_t(eb.Len()))
+	runtime.KeepAlive(pemBlock)
 	if key == nil {
 		return nil, eb.Err()
 	}
@@ -503,6 +505,7 @@ func LoadPrivateKeyFromDER(derBlock []byte) (PrivateKey, error) {
 	var eb ErrBuf
 	key := C.X_d2i_PrivateKey_bio_e(bio, nil,
 		(*C.char)(eb.Ptr()), C.size_t(eb.Len()))
+	runtime.KeepAlive(derBlock)
 	if key == nil {
 		return nil, eb.Err()
 	}
@@ -537,6 +540,7 @@ func LoadPublicKeyFromPEM(pemBlock []byte) (PublicKey, error) {
 	var eb ErrBuf
 	key := C.X_PEM_read_bio_PUBKEY_e(bio, nil, nil, nil,
 		(*C.char)(eb.Ptr()), C.size_t(eb.Len()))
+	runtime.KeepAlive(pemBlock)
 	if key == nil {
 		return nil, eb.Err()
 	}
@@ -564,6 +568,7 @@ func LoadPublicKeyFromDER(derBlock []byte) (PublicKey, error) {
 	var eb ErrBuf
 	key := C.X_d2i_PUBKEY_bio_e(bio, nil,
 		(*C.char)(eb.Ptr()), C.size_t(eb.Len()))
+	runtime.KeepAlive(derBlock)
 	if key == nil {
 		return nil, eb.Err()
 	}
