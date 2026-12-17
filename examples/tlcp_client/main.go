@@ -155,7 +155,8 @@ func main() {
 	if err != nil {
 		panic("connected failed" + err.Error())
 	}
-	defer conn.Close()
+	// The client exits after this exchange; its Close error is not actionable.
+	defer func() { _ = conn.Close() }()
 
 	// Get the negotiated ALPN protocol
 	negotiatedProto, err := conn.GetALPNNegotiated()
@@ -196,8 +197,6 @@ func main() {
 	}
 
 	fmt.Println("<<<\n" + string(buffer[:n]))
-
-	return
 }
 
 // Define a custom type to handle string slices in command line flags

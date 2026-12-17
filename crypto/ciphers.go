@@ -209,7 +209,7 @@ func (ctx *cipherCtx) GetCtrlInt(code, arg int) (int, error) {
 	var returnVal C.int
 	var eb ErrBuf
 	res := C.X_EVP_CIPHER_CTX_ctrl_e(ctx.ctx, C.int(code), C.int(arg),
-		unsafe.Pointer(&returnVal), (*C.char)(eb.Ptr()), C.size_t(eb.Len()))
+		unsafe.Pointer(&returnVal), (*C.char)(eb.Ptr()), C.size_t(eb.Len())) //nolint:gocritic // generated cgo wrapper triggers a dupSubExpr false positive
 	if res != 1 {
 		return 0, fmt.Errorf("failed to get code %d with arg %d [result %d]: %w",
 			code, arg, res, eb.Err())

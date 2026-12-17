@@ -13,8 +13,6 @@
 // limitations under the License.
 
 //go:build (linux || darwin || solaris) && !windows
-// +build linux darwin solaris
-// +build !windows
 
 package crypto
 

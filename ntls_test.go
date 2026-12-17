@@ -436,7 +436,7 @@ func (s *echoServer) Close() error {
 
 func (s *echoServer) Run() error {
 	for {
-		conn, err := s.Listener.Accept()
+		conn, err := s.Accept()
 		if err != nil {
 			return fmt.Errorf("failed to accept: %w", err)
 		}
@@ -447,7 +447,7 @@ func (s *echoServer) Run() error {
 
 func (s *echoServer) RunForALPN() error {
 	for {
-		conn, err := s.Listener.Accept()
+		conn, err := s.Accept()
 		if err != nil {
 			return fmt.Errorf("failed to accept: %w", err)
 		}

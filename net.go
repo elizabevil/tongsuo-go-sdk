@@ -35,7 +35,7 @@ func (l *listener) Accept() (net.Conn, error) {
 
 	server, err := Server(conn, l.ctx)
 	if err != nil {
-		conn.Close()
+		_ = conn.Close() // Close is best-effort; the original error is returned.
 
 		return nil, err
 	}
@@ -130,7 +130,7 @@ func DialSession(network, addr string, ctx *Ctx, flags DialFlags,
 
 	client, err := Client(conn, ctx)
 	if err != nil {
-		conn.Close()
+		_ = conn.Close() // Close is best-effort; the original error is returned.
 
 		return nil, err
 	}
@@ -138,7 +138,7 @@ func DialSession(network, addr string, ctx *Ctx, flags DialFlags,
 	if session != nil {
 		err := client.setSession(session)
 		if err != nil {
-			conn.Close()
+			_ = conn.Close() // Close is best-effort; the original error is returned.
 
 			return nil, err
 		}
@@ -147,7 +147,7 @@ func DialSession(network, addr string, ctx *Ctx, flags DialFlags,
 	if flags&DisableSNI == 0 {
 		err = client.SetTLSExtHostName(host)
 		if err != nil {
-			client.Close()
+			_ = client.Close() // Close is best-effort; the original error is returned.
 
 			return nil, fmt.Errorf("failed to set TLS host name: %w", err)
 		}
@@ -155,7 +155,7 @@ func DialSession(network, addr string, ctx *Ctx, flags DialFlags,
 
 	err = client.Handshake()
 	if err != nil {
-		client.Close()
+		_ = client.Close() // Close is best-effort; the original error is returned.
 
 		return nil, fmt.Errorf("failed to handshake: %w", err)
 	}
@@ -163,7 +163,7 @@ func DialSession(network, addr string, ctx *Ctx, flags DialFlags,
 	if flags&InsecureSkipHostVerification == 0 {
 		err = client.VerifyHostname(host)
 		if err != nil {
-			client.Close()
+			_ = client.Close() // Close is best-effort; the original error is returned.
 
 			return nil, fmt.Errorf("failed to verify host name: %w", err)
 		}

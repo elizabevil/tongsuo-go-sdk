@@ -101,7 +101,7 @@ func benchmark(b *testing.B, length int64, fn func([]byte)) {
 	b.SetBytes(length)
 	b.ResetTimer()
 
-	for i := 0; i < b.N; i++ {
+	for range b.N {
 		fn(buf)
 	}
 }

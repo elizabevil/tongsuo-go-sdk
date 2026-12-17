@@ -104,7 +104,7 @@ func benchmarkSHA1(b *testing.B, length int64, fn shafunc) {
 	b.SetBytes(length)
 	b.ResetTimer()
 
-	for i := 0; i < b.N; i++ {
+	for range b.N {
 		fn(buf)
 	}
 }

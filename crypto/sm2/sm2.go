@@ -70,7 +70,7 @@ func Verify(pub crypto.PublicKey, data []byte, r, s *big.Int) error {
 	defer C.free(unsafe.Pointer(buf))
 
 	tmp := buf
-	len2 := C.i2d_ECDSA_SIG(sm2Sig, &tmp)
+	len2 := C.i2d_ECDSA_SIG(sm2Sig, &tmp) //nolint:gocritic // generated cgo wrapper triggers a dupSubExpr false positive
 
 	return VerifyASN1(pub, data, C.GoBytes(unsafe.Pointer(buf), len2))
 }
@@ -90,14 +90,14 @@ func Sign(priv crypto.PrivateKey, data []byte) (*big.Int, *big.Int, error) {
 	defer C.free(unsafe.Pointer(buf))
 	C.memcpy(unsafe.Pointer(buf), unsafe.Pointer(&sig[0]), C.size_t(len(sig)))
 
-	sm2Sig := C.d2i_ECDSA_SIG(nil, &buf, C.long(len(sig)))
+	sm2Sig := C.d2i_ECDSA_SIG(nil, &buf, C.long(len(sig))) //nolint:gocritic // generated cgo wrapper triggers a dupSubExpr false positive
 	if sm2Sig == nil {
 		return nil, nil, fmt.Errorf("failed to decode signature: %w", err)
 	}
 	defer C.ECDSA_SIG_free(sm2Sig)
 
 	var rBig, sBig *C.BIGNUM
-	C.ECDSA_SIG_get0(sm2Sig, &rBig, &sBig)
+	C.ECDSA_SIG_get0(sm2Sig, &rBig, &sBig) //nolint:gocritic // generated cgo wrapper triggers a dupSubExpr false positive
 
 	rBytes := make([]byte, C.X_BN_num_bytes(rBig))
 	sBytes := make([]byte, C.X_BN_num_bytes(sBig))

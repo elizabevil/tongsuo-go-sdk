@@ -69,10 +69,10 @@ func testCryptWithCipherBlock(t *testing.T, mode string, key, iv, plainText, cip
 		stream := cipher.NewCBCEncrypter(block, iv)
 		stream.CryptBlocks(cipherText1, plainText)
 	case "CFB":
-		stream := cipher.NewCFBEncrypter(block, iv)
+		stream := cipher.NewCFBEncrypter(block, iv) //nolint:staticcheck // CFB/OFB are the SM4 modes under test
 		stream.XORKeyStream(cipherText1, plainText)
 	case "OFB":
-		stream := cipher.NewOFB(block, iv)
+		stream := cipher.NewOFB(block, iv) //nolint:staticcheck // CFB/OFB are the SM4 modes under test
 		stream.XORKeyStream(cipherText1, plainText)
 	case "CTR":
 		stream := cipher.NewCTR(block, iv)
@@ -90,10 +90,10 @@ func testCryptWithCipherBlock(t *testing.T, mode string, key, iv, plainText, cip
 		stream := cipher.NewCBCDecrypter(block, iv)
 		stream.CryptBlocks(plainText1, cipherText1)
 	case "CFB":
-		stream := cipher.NewCFBDecrypter(block, iv)
+		stream := cipher.NewCFBDecrypter(block, iv) //nolint:staticcheck // CFB/OFB are the SM4 modes under test
 		stream.XORKeyStream(plainText1, cipherText1)
 	case "OFB":
-		stream := cipher.NewOFB(block, iv)
+		stream := cipher.NewOFB(block, iv) //nolint:staticcheck // CFB/OFB are the SM4 modes under test
 		stream.XORKeyStream(plainText1, cipherText1)
 	case "CTR":
 		stream := cipher.NewCTR(block, iv)
