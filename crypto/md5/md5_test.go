@@ -26,7 +26,7 @@ import (
 func TestMD5(t *testing.T) {
 	t.Parallel()
 
-	for i := 0; i < 100; i++ {
+	for i := range 100 {
 		buf := make([]byte, 10*1024-i)
 		if _, err := io.ReadFull(rand.Reader, buf); err != nil {
 			t.Fatal(err)
@@ -55,7 +55,7 @@ func TestMD5Writer(t *testing.T) {
 
 	hash := md5.New()
 
-	for i := 0; i < 100; i++ {
+	for i := range 100 {
 		ohash.Reset()
 		hash.Reset()
 

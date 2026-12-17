@@ -28,7 +28,7 @@ type Future struct {
 	mutex    *sync.Mutex
 	cond     *sync.Cond
 	received bool
-	val      interface{}
+	val      any
 	err      error
 }
 
@@ -46,7 +46,7 @@ func NewFuture() *Future {
 }
 
 // Get blocks until the Future has a value set.
-func (f *Future) Get() (interface{}, error) {
+func (f *Future) Get() (any, error) {
 	f.mutex.Lock()
 	defer f.mutex.Unlock()
 
@@ -70,7 +70,7 @@ func (f *Future) Fired() bool {
 
 // Set provides the value to present and future Get calls. If Set has already
 // been called, this is a no-op.
-func (f *Future) Set(val interface{}, err error) {
+func (f *Future) Set(val any, err error) {
 	f.mutex.Lock()
 	defer f.mutex.Unlock()
 

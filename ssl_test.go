@@ -664,18 +664,16 @@ func FullDuplexRenegotiationTest(tb testing.TB, constructor func(
 	sendFunc := func(sender HandshakingConn, data []byte) {
 		defer wg.Done()
 
-		for i := 0; i < times; i++ {
+		for i := range times {
 			if i == times/2 {
-				wg.Add(1)
 
-				go func() {
-					defer wg.Done()
+				wg.Go(func() {
 
 					err := sender.Handshake()
 					if err != nil {
 						tb.Fatal(err)
 					}
-				}()
+				})
 			}
 
 			_, err := sender.Write(data)
@@ -689,7 +687,7 @@ func FullDuplexRenegotiationTest(tb testing.TB, constructor func(
 		defer wg.Done()
 
 		buf := make([]byte, len(data))
-		for i := 0; i < times; i++ {
+		for range times {
 			n, err := io.ReadFull(receiver, buf)
 			if err != nil {
 				tb.Fatal(err)
@@ -754,7 +752,7 @@ func startTLSServer(t *testing.T, sslListener net.Listener, payloadSize int64, l
 				}
 			}()
 
-			for i := 0; i < loops; i++ {
+			for range loops {
 				_, err := io.Copy(io.Discard, io.LimitReader(conn, payloadSize))
 				if err != nil {
 					t.Error("failed to read: ", err)
@@ -792,7 +790,7 @@ func LotsOfConns(t *testing.T, payloadSize int64, loops, clients int,
 	// Create multiple client connections
 	var wg sync.WaitGroup
 
-	for i := 0; i < clients; i++ {
+	for i := range clients {
 		tcpClient, err := net.Dial(tcpListener.Addr().Network(),
 			tcpListener.Addr().String())
 		if err != nil {
@@ -816,7 +814,7 @@ func LotsOfConns(t *testing.T, payloadSize int64, loops, clients int,
 				wg.Done()
 			}()
 
-			for i := 0; i < loops; i++ {
+			for range loops {
 				// Write and read data
 				_, err := io.Copy(sslClient, io.LimitReader(rand.Reader,
 					payloadSize))

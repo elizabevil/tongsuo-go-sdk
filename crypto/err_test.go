@@ -27,17 +27,15 @@ func TestLoadPrivateKeyBadPEMConcurrent(t *testing.T) {
 	var wg sync.WaitGroup
 	msgs := make(chan string, n)
 
-	for i := 0; i < n; i++ {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+	for range n {
+		wg.Go(func() {
 			_, err := LoadPrivateKeyFromPEM(bad)
 			if err == nil {
 				msgs <- "<nil error>"
 				return
 			}
 			msgs <- err.Error()
-		}()
+		})
 	}
 	wg.Wait()
 	close(msgs)

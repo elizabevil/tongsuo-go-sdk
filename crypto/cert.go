@@ -66,7 +66,7 @@ const (
 type Certificate struct {
 	x      *C.X509
 	Issuer *Certificate
-	ref    interface{}
+	ref    any
 	pubKey PublicKey
 }
 
@@ -83,7 +83,7 @@ type Name struct {
 	name *C.X509_NAME
 }
 
-func NewCertWrapper(x unsafe.Pointer, ref ...interface{}) *Certificate {
+func NewCertWrapper(x unsafe.Pointer, ref ...any) *Certificate {
 	if len(ref) > 0 {
 		return &Certificate{x: (*C.X509)(x), ref: ref[0]}
 	}

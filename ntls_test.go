@@ -309,7 +309,6 @@ func TestNTLS(t *testing.T) {
 	}
 
 	for _, item := range cases {
-		item := item
 		t.Run(item.cipher, func(t *testing.T) {
 			t.Parallel()
 
@@ -951,7 +950,6 @@ func TestSessionReuse(t *testing.T) {
 		ts.SessionCacheServer,
 		ts.SessionCacheBoth,
 	} {
-		cacheMode := cacheMode
 		t.Run(fmt.Sprintf("cacheMode: %d", cacheMode), func(t *testing.T) {
 			t.Parallel()
 
@@ -990,7 +988,7 @@ func TestSessionReuse(t *testing.T) {
 			sessions := make([][]byte, 2)
 
 			var session []byte
-			for i := 0; i < 2; i++ {
+			for i := range 2 {
 				conn, err := ts.DialSession(server.Addr().Network(), server.Addr().String(), ctx,
 					ts.InsecureSkipHostVerification, session, "")
 				if err != nil {
@@ -1218,7 +1216,6 @@ func TestTLSv13SMCipher(t *testing.T) {
 	testCertDir := "test/certs"
 
 	for _, cipher := range ciphers {
-		cipher := cipher
 		t.Run(cipher, func(t *testing.T) {
 			t.Parallel()
 			// Run server
