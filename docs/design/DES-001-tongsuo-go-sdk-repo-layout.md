@@ -1,0 +1,82 @@
+# go-sdk 仓库布局
+
+> 状态：当前实现
+
+## 背景
+
+go-sdk 曾是嵌套在 Tongsuo-Build 里的独立仓库（`sdk/tongsuo-go-sdk`，被外层
+`.gitignore` 忽略），模块路径还是上游的 `github.com/tongsuo-project/tongsuo-go-sdk`，
+没有对外版本。现在工作区根目录就是 go-sdk 仓库（origin
+`git@github.com:elizabevil/tongsuo-go-sdk.git`），模块路径为
+`github.com/elizabevil/tongsuo-go-sdk`，可以作为 Go 依赖被外部项目引用；工作区
+其余文件定为测试与验证代码。提案与实施记录见
+[ARC-003](../archive/ARC-003-tongsuo-go-sdk-repo-layout-proposal.md)。
+
+## 目录
+
+```text
+Tongsuo-Build/                      go-sdk 仓库根
+├── go.mod                          module github.com/elizabevil/tongsuo-go-sdk（go 1.26.0）
+├── conn.go ctx.go net.go ssl.go pem.go http.go tickets.go init.go build.go build_static.go
+├── shim.c shim.h sni.c
+├── *_test.go
+├── crypto/                         公开子包
+├── internal/future/                Future
+├── internal/errgroup/              ErrorGroup
+├── examples/                       SDK 自带示例（sm3、sm4、tlcp_server 等）
+├── examples/tongsuo-go/            示例模块（嵌套 module，自带 testdata）
+├── examples/justfile               示例模块的 check / test
+├── examples/smoke.sh               SDK 自带示例的冒烟运行
+├── test/                           SDK 的证书夹具（ntls_test.go 与 tlcp 示例默认引用）
+├── .github/workflows/main.yml      CI（Tongsuo 8.5.0、golangci-lint v2）
+├── .golangci.yml                   v2 配置
+├── README.md CHANGELOG.md LICENSE AUTHORS
+├── justfile                        测试与验证入口
+├── script/                         配方与脚本（common、build、verify、go、certs）
+├── docs/                           design / guides / archive / proposals / ai
+└── download/ build/                gitignore
+```
+
+## 模块与依赖
+
+- 模块路径 `github.com/elizabevil/tongsuo-go-sdk`，`go` 指令 1.26.0。
+- 依赖 Tongsuo 8.4+（OpenSSL 3.x），消费方需要把 `CGO_CFLAGS` 与 `CGO_LDFLAGS`
+  指向 Tongsuo 前缀。
+- `examples/tongsuo-go` 是嵌套 module，用 `replace` 指向仓库根，不进发布的
+  module zip。
+- `crypto` 是公开子包；`utils` 已拆成 `internal/future` 与 `internal/errgroup`。
+
+## 配方
+
+命名是「主体-动作」平铺：`tongsuo-fetch`、`tongsuo-build`、`tongsuo-verify`、
+`curl-build`、`certs-generate`、`certs-generate-go`、`examples-build`、`examples-demo`、
+`examples-interop`、`check`、`test`、`all`、`matrix`、`clean`、`doctor`；示例模块
+另有 `examples/justfile`，是 just 的 mod，提供 `just examples check` 与
+`just examples test`。
+
+参数统一为 `version libc link arch`：`libc` 取 `musl`/`glibc`，`link` 取
+`static`/`dynamic`，musl 只支持 static；`sdk_env` 校验三个维度并给出明确报错。
+静态检查只有 `check` 一个入口（两个模块的 gofmt、go fix、vet、build），`test` 依赖 `check`
+再跑两个模块的 `go test`，`examples test` 还会跑 `examples/smoke.sh`。
+
+产物目录是「工具-架构-libc」：`tongsuo-<arch>-<libc>`（glibc static 带 `-static`）、
+`curl-<arch>-<libc>`、`bin-<arch>-<libc>`；`sdk_env` 导出 `LIBC_TAG`。
+`download/src/<vdir>` 是 Tongsuo 源码，`download/src/curl` 是 curl 源码。
+
+## 对外版本与门禁
+
+`.github/workflows/main.yml` 是发布门禁：Tongsuo 8.5.0、golangci-lint v2，配置在
+仓库根的 `.golangci.yml`。门禁全绿后打新 tag（计划 `v1.1.0`）；远端旧的 `v1.0.0`
+指向模块路径仍是上游名字的提交，待删除。
+
+## 取舍
+
+- 选「SDK 源码放工作区根目录」；被否：SDK 作为同级项目
+  `/home/debi/IdeaProjects/tongsuo-go-sdk`、SDK 作为 submodule 留在 `sdk/`。
+- 其余文件与 SDK 同仓库，发布出去的 module zip 会带上 `script/`、`docs/`、
+  `justfile` 等文件，它们不影响编译。
+- 根目录只把 `utils/` 移入 internal；`pem.go`、`http.go` 等导出文件不动。
+
+## 已知差异
+
+- 远端 `v1.0.0` 是否删除、`v1.1.0` 何时打 tag 未定。

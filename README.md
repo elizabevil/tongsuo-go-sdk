@@ -16,15 +16,17 @@ golang applications.
 ## Installation
 
 tongsuo-go-sdk is based on Tongsuo, so we must install Tongsuo firstly.
+This fork requires Tongsuo 8.4 or newer (OpenSSL 3.x).
+This module requires Go 1.26.0 or newer.
 Build and install Tongsuo from source code is as follows:
 
 ```bash
 git clone https://github.com/Tongsuo-Project/Tongsuo.git
 cd Tongsuo
 
-git checkout 8.3-stable
+git checkout 8.5.0
 
-./config --prefix=/opt/tongsuo --libdir=/opt/tongsuo/lib enable-ntls enable-export-sm4
+./config --prefix=/opt/tongsuo --libdir=/opt/tongsuo/lib enable-ntls threads
 make -j
 make install
 ```
@@ -66,3 +68,15 @@ On MacOS:
 TONGSUO_HOME=/opt/tongsuo
 DYLD_LIBRARY_PATH=${TONGSUO_HOME}/lib CGO_CFLAGS="-I${TONGSUO_HOME}/include -Wno-deprecated-declarations" CGO_LDFLAGS="-L${TONGSUO_HOME}/lib" go test ./...
 ```
+
+## Repository layout
+
+The repository root is the Go module `github.com/elizabevil/tongsuo-go-sdk`.
+The rest of the tree is test and verification code:
+
+- `examples/` holds runnable examples, including the nested demo module
+  `examples/tongsuo-go` with its own `justfile` and `testdata`.
+- `test/` holds certificate fixtures used by the Go tests and the TLCP examples.
+- `script/` and the root `justfile` hold the recipes that build Tongsuo, build
+  curl, run the checks and run the tests; `docs/` holds design notes, guides
+  and archived analyses.
