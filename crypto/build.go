@@ -6,7 +6,6 @@
 // https://github.com/Tongsuo-Project/tongsuo-go-sdk/blob/main/LICENSE
 
 //go:build !static
-// +build !static
 
 package crypto
 

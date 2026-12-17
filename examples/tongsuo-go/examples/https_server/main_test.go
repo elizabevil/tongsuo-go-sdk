@@ -28,6 +28,7 @@ func TestTLCPHTTPS(t *testing.T) {
 		fmt.Fprintf(w, "hello over TLCP (proto=%s)", r.Proto)
 	})
 	srv := &http.Server{Handler: mux, ReadHeaderTimeout: 5 * time.Second}
+	// Serve returns after srv.Close; its error is not part of this test.
 	go func() { _ = srv.Serve(lis) }()
 	defer srv.Close()
 

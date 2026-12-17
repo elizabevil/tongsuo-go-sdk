@@ -21,35 +21,45 @@ import (
 )
 
 func main() {
+	if err := run(); err != nil {
+		log.Fatal(err)
+	}
+}
+
+func run() error {
 	certDir := flag.String("certs", "testdata", "证书目录")
 	flag.Parse()
 
 	plain, err := pki.EnsurePlain(*certDir)
 	if err != nil {
-		log.Fatalf("准备普通证书失败: %v", err)
+		return fmt.Errorf("准备普通证书失败: %w", err)
 	}
 	if _, err := pki.Ensure(*certDir); err != nil {
-		log.Fatalf("准备国密双证书失败: %v", err)
+		return fmt.Errorf("准备国密双证书失败: %w", err)
 	}
 
 	// 普通证书 HTTPS：Go 标准库 crypto/tls
 	pair, err := tls.LoadX509KeyPair(plain.Cert, plain.Key)
 	if err != nil {
-		log.Fatalf("加载普通证书失败: %v", err)
+		return fmt.Errorf("加载普通证书失败: %w", err)
 	}
 	tlsLis, err := tls.Listen("tcp", "127.0.0.1:0", &tls.Config{Certificates: []tls.Certificate{pair}})
 	if err != nil {
-		log.Fatalf("普通 TLS 监听失败: %v", err)
+		return fmt.Errorf("普通 TLS 监听失败: %w", err)
 	}
-	defer tlsLis.Close()
+	// The listener is closed when the comparison ends; its Close error is not actionable.
+	defer func() { _ = tlsLis.Close() }()
+	// Requests go over the loopback listener; Serve errors are not part of the demo output.
 	go func() { _ = (&http.Server{Handler: handler(), ReadHeaderTimeout: 5 * time.Second}).Serve(tlsLis) }()
 
 	// 国密双证书 HTTPS：SDK（NTLS）
 	tlcpLis, err := tlcp.Listen("127.0.0.1:0", *certDir)
 	if err != nil {
-		log.Fatalf("TLCP 监听失败: %v", err)
+		return fmt.Errorf("TLCP 监听失败: %w", err)
 	}
-	defer tlcpLis.Close()
+	// The listener is closed when the comparison ends; its Close error is not actionable.
+	defer func() { _ = tlcpLis.Close() }()
+	// Requests go over the loopback listener; Serve errors are not part of the demo output.
 	go func() { _ = (&http.Server{Handler: handler(), ReadHeaderTimeout: 5 * time.Second}).Serve(tlcpLis) }()
 
 	fmt.Printf("%-18s %-12s %-30s %s\n", "场景", "协议", "套件", "GET /")
@@ -57,21 +67,24 @@ func main() {
 
 	tconn, err := tls.Dial("tcp", tlsLis.Addr().String(), &tls.Config{InsecureSkipVerify: true})
 	if err != nil {
-		log.Fatalf("普通 TLS 握手失败: %v", err)
+		return fmt.Errorf("普通 TLS 握手失败: %w", err)
 	}
 	st := tconn.ConnectionState()
 	fmt.Printf("%-18s %-12s %-30s %s\n",
 		"普通证书(TLS)", tls.VersionName(st.Version), tls.CipherSuiteName(st.CipherSuite), getOver(tconn))
+	// The connection is discarded after reading the response.
 	_ = tconn.Close()
 
 	gconn, err := tlcp.Dial(tlcpLis.Addr().String(), *certDir)
 	if err != nil {
-		log.Fatalf("TLCP 握手失败: %v", err)
+		return fmt.Errorf("TLCP 握手失败: %w", err)
 	}
 	ver, _ := gconn.GetVersion()
 	cipher, _ := gconn.CurrentCipher()
 	fmt.Printf("%-18s %-12s %-30s %s\n", "国密双证书(TLCP)", ver, cipher, getOver(gconn))
+	// The connection is discarded after reading the response.
 	_ = gconn.Close()
+	return nil
 }
 
 func handler() http.Handler {
@@ -90,7 +103,8 @@ func getOver(conn io.ReadWriter) string {
 	if err != nil {
 		return "读失败"
 	}
-	defer resp.Body.Close()
+	// The body is fully read by the caller; a Close error does not affect the response text.
+	defer func() { _ = resp.Body.Close() }()
 	b, _ := io.ReadAll(resp.Body)
 	return fmt.Sprintf("%s (%q)", resp.Status, string(b))
 }

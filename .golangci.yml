@@ -37,7 +37,7 @@ linters:
     - exhaustive
   settings:
     errcheck:
-      # CLI 输出到 stdout/stderr，写失败无补救手段，不纳入检查
+      # CLI output goes to stdout/stderr; a write failure has no recovery path, so it is not checked.
       exclude-functions:
         - fmt.Fprint
         - fmt.Fprintf
@@ -46,7 +46,7 @@ linters:
         - fmt.Printf
         - fmt.Println
     goconst:
-      # 测试里重复的夹具字符串用常量反而难读，只看生产代码
+      # Repeated fixture strings in tests read better as literals; only production code is checked.
       ignore-tests: true
       min-occurrences: 3
     dupl:
@@ -54,13 +54,13 @@ linters:
     funlen:
       lines: 80
       statements: 50
-    # 复杂度阈值=当前基线，只能降不能升（拆分函数后同步调低）
+    # Complexity limits: lower them when a function is split; raising them needs review.
     gocognit:
       min-complexity: 45
     cyclop:
       max-complexity: 22
     exhaustive:
-      # switch 里有 default 就算穷举：本仓大量 switch 是"特例 + 其余走默认"
+      # A default branch counts as exhaustive: many switches handle special cases and let the rest fall through.
       default-signifies-exhaustive: true
     nolintlint:
       require-explanation: true
@@ -68,10 +68,10 @@ linters:
       allow-unused: false
   exclusions:
     rules:
-      # 测试代码里构造夹具时的写入失败会由后续断言暴露，不单独检查
+      # Fixture write failures in tests surface through later assertions, so errcheck skips them.
       - path: _test\.go
         linters: [errcheck]
-      # 测试代码沿用 Ginkgo/Gomega 的点导入与下划线夹具名，保持可读性
+      # Tests may use dot imports and underscore fixture names for readability.
       - path: _test\.go
         linters: [revive]
         text: "dot-imports|var-naming"

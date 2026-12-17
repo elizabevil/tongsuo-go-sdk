@@ -24,9 +24,5 @@ var pemSplit = regexp.MustCompile(`(?sm)` +
 	`^-----[\s-]*?END.*?-----$)`)
 
 func SplitPEM(data []byte) [][]byte {
-	var results [][]byte
-
-	results = append(results, pemSplit.FindAll(data, -1)...)
-
-	return results
+	return pemSplit.FindAll(data, -1)
 }

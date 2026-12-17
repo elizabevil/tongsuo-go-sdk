@@ -346,11 +346,11 @@ func (c *Certificate) AddExtension(nid NID, value string) error {
 	defer C.free(unsafe.Pointer(cValue))
 
 	var ctx C.X509V3_CTX
-	C.X509V3_set_ctx(&ctx, c.x, issuer.x, nil, nil, 0)
+	C.X509V3_set_ctx(&ctx, c.x, issuer.x, nil, nil, 0) //nolint:gocritic // generated cgo wrapper triggers a dupSubExpr false positive
 
 	var eb ErrBuf
 	ext := C.X509V3_EXT_conf_nid_e(nil, &ctx, C.int(nid), cValue,
-		(*C.char)(eb.Ptr()), C.size_t(eb.Len()))
+		(*C.char)(eb.Ptr()), C.size_t(eb.Len())) //nolint:gocritic // generated cgo wrapper triggers a dupSubExpr false positive
 	if ext == nil {
 		return fmt.Errorf("failed to create x509v3 extension: %w", eb.Err())
 	}
@@ -511,6 +511,8 @@ func getDigestFunction(digest DigestAlgo) *C.EVP_MD {
 		md = C.X_EVP_sha512()
 	case DigestSM3:
 		md = C.X_EVP_sm3()
+	default:
+		md = nil
 	}
 	return md
 }
@@ -521,7 +523,8 @@ func LoadPEMFromFile(filename string) ([]byte, error) {
 	if err != nil {
 		return nil, fmt.Errorf("failed to open file: %w", err)
 	}
-	defer file.Close()
+	// The file is only read; its Close error does not affect the returned data.
+	defer func() { _ = file.Close() }()
 
 	pemBlock, err := io.ReadAll(file)
 	if err != nil {
@@ -537,11 +540,14 @@ func SavePEMToFile(pemBlock []byte, filename string) error {
 	if err != nil {
 		return fmt.Errorf("failed to create file: %w", err)
 	}
-	defer file.Close()
 
 	_, err = file.Write(pemBlock)
 	if err != nil {
+		_ = file.Close() // The write error is returned; a secondary Close error is dropped.
 		return fmt.Errorf("failed to write: %w", err)
+	}
+	if err = file.Close(); err != nil {
+		return fmt.Errorf("failed to close file: %w", err)
 	}
 
 	return nil

@@ -270,7 +270,7 @@ func (key *pKey) MarshalPKCS8PrivateKeyPEM() ([]byte, error) {
 	}
 
 	var ptr *C.char
-	length := C.X_BIO_get_mem_data(bio, &ptr)
+	length := C.X_BIO_get_mem_data(bio, &ptr) //nolint:gocritic // generated cgo wrapper triggers a dupSubExpr false positive
 	if length <= 0 {
 		return nil, ErrNoData
 	}
@@ -667,7 +667,7 @@ func GenerateECKey(curve EllipticCurve) (PrivateKey, error) {
 	// Create parameter object
 	var params *C.EVP_PKEY
 	if int(C.X_EVP_PKEY_paramgen_e(paramCtx, &params,
-		(*C.char)(eb.Ptr()), C.size_t(eb.Len()))) != 1 {
+		(*C.char)(eb.Ptr()), C.size_t(eb.Len()))) != 1 { //nolint:gocritic // generated cgo wrapper triggers a dupSubExpr false positive
 		return nil, eb.Err()
 	}
 	defer C.EVP_PKEY_free(params)
@@ -687,7 +687,7 @@ func GenerateECKey(curve EllipticCurve) (PrivateKey, error) {
 
 	var key *C.EVP_PKEY
 	if int(C.X_EVP_PKEY_keygen_e(keyCtx, &key,
-		(*C.char)(eb.Ptr()), C.size_t(eb.Len()))) != 1 {
+		(*C.char)(eb.Ptr()), C.size_t(eb.Len()))) != 1 { //nolint:gocritic // generated cgo wrapper triggers a dupSubExpr false positive
 		return nil, eb.Err()
 	}
 
@@ -716,7 +716,7 @@ func GenerateED25519Key() (PrivateKey, error) {
 		return nil, eb.Err()
 	}
 	if int(C.X_EVP_PKEY_keygen_e(keyCtx, &privKey,
-		(*C.char)(eb.Ptr()), C.size_t(eb.Len()))) != 1 {
+		(*C.char)(eb.Ptr()), C.size_t(eb.Len()))) != 1 { //nolint:gocritic // generated cgo wrapper triggers a dupSubExpr false positive
 		return nil, eb.Err()
 	}
 

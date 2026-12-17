@@ -69,7 +69,11 @@ func handleConn(conn net.Conn) {
 		return
 	}
 
-	ntls := conn.(*ts.Conn)
+	ntls, ok := conn.(*ts.Conn)
+	if !ok {
+		log.Printf("unexpected connection type: %T", conn)
+		return
+	}
 
 	ver, err := ntls.GetVersion()
 	if err != nil {
@@ -125,7 +129,7 @@ func newTLSServer(acceptAddr string, certKeyPairs map[string]crypto.GMDoubleCert
 			return nil, err
 		}
 		// Load a default certificate and key for TLSv1.3
-		certPEM, err := os.ReadFile(filepath.Join(cert))
+		certPEM, err := os.ReadFile(cert)
 		if err != nil {
 			log.Println(err)
 			return nil, err
@@ -142,7 +146,7 @@ func newTLSServer(acceptAddr string, certKeyPairs map[string]crypto.GMDoubleCert
 			return nil, err
 		}
 
-		keyPEM, err := os.ReadFile(filepath.Join(key))
+		keyPEM, err := os.ReadFile(key)
 		if err != nil {
 			log.Println(err)
 			return nil, err

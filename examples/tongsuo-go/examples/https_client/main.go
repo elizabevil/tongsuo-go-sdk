@@ -39,7 +39,6 @@ func main() {
 	if err != nil {
 		log.Fatalf("%s 连接失败: %v", *mode, err)
 	}
-	defer conn.Close()
 
 	if v, err := conn.GetVersion(); err == nil {
 		fmt.Fprintf(os.Stderr, "协商协议: %s\n", v)
@@ -50,19 +49,28 @@ func main() {
 
 	req := fmt.Sprintf("GET %s HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n", *path)
 	if _, err := conn.Write([]byte(req)); err != nil {
+		// The connection is discarded; its Close error is not actionable.
+		_ = conn.Close()
 		log.Fatalf("发送请求失败: %v", err)
 	}
 
 	resp, err := http.ReadResponse(bufio.NewReader(conn), &http.Request{Method: http.MethodGet})
 	if err != nil {
+		// The connection is discarded; its Close error is not actionable.
+		_ = conn.Close()
 		log.Fatalf("读取响应失败: %v", err)
 	}
-	defer resp.Body.Close()
 
 	body, err := io.ReadAll(resp.Body)
+	// The body is fully read; its Close error does not affect the body contents.
+	_ = resp.Body.Close()
 	if err != nil {
+		// The connection is discarded; its Close error is not actionable.
+		_ = conn.Close()
 		log.Fatalf("读取 body 失败: %v", err)
 	}
+	// The connection is discarded after reading the response.
+	_ = conn.Close()
 
 	fmt.Printf("%s\n", resp.Status)
 	fmt.Printf("%s", body)

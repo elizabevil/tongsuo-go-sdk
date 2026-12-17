@@ -67,7 +67,7 @@ func BenchmarkSHA256HMAC(b *testing.B) {
 
 	b.ResetTimer()
 
-	for i := 0; i < b.N; i++ {
+	for range b.N {
 		if _, err := tsHmac.Write(data); err != nil {
 			b.Fatalf("Unable to write data into HMAC: %s", err)
 		}

@@ -80,19 +80,34 @@ func NewGCMEncryptionCipherCtx(blocksize int, e *Engine, key, iv []byte) (
 	if err != nil {
 		return nil, err
 	}
-	if len(iv) > 0 {
-		err := ctx.SetCtrl(C.EVP_CTRL_GCM_SET_IVLEN, len(iv))
-		if err != nil {
-			return nil, fmt.Errorf("could not set IV len to %d: %w",
-				len(iv), err)
-		}
-		var eb ErrBuf
-		if C.X_EVP_EncryptInit_ex_e(ctx.ctx, nil, nil, nil, (*C.uchar)(&iv[0]),
-			(*C.char)(eb.Ptr()), C.size_t(eb.Len())) != 1 {
-			return nil, fmt.Errorf("failed to apply IV: %w", eb.Err())
-		}
+	if err := setGCMIV(ctx, iv, false); err != nil {
+		return nil, err
 	}
 	return &authEncryptionCipherCtx{encryptionCipherCtx: ctx}, nil
+}
+
+// setGCMIV sets the IV length and applies iv with the direction-specific
+// EVP init call.
+func setGCMIV(ctx CipherCtx, iv []byte, decrypt bool) error {
+	if len(iv) == 0 {
+		return nil
+	}
+	if err := ctx.SetCtrl(C.EVP_CTRL_GCM_SET_IVLEN, len(iv)); err != nil {
+		return fmt.Errorf("could not set IV len to %d: %w", len(iv), err)
+	}
+	var eb ErrBuf
+	var ret C.int
+	if decrypt {
+		ret = C.X_EVP_DecryptInit_ex_e(ctx.Ctx(), nil, nil, nil, (*C.uchar)(&iv[0]),
+			(*C.char)(eb.Ptr()), C.size_t(eb.Len()))
+	} else {
+		ret = C.X_EVP_EncryptInit_ex_e(ctx.Ctx(), nil, nil, nil, (*C.uchar)(&iv[0]),
+			(*C.char)(eb.Ptr()), C.size_t(eb.Len()))
+	}
+	if ret != 1 {
+		return fmt.Errorf("failed to apply IV: %w", eb.Err())
+	}
+	return nil
 }
 
 func NewGCMDecryptionCipherCtx(blocksize int, e *Engine, key, iv []byte) (
@@ -106,17 +121,8 @@ func NewGCMDecryptionCipherCtx(blocksize int, e *Engine, key, iv []byte) (
 	if err != nil {
 		return nil, err
 	}
-	if len(iv) > 0 {
-		err := ctx.SetCtrl(C.EVP_CTRL_GCM_SET_IVLEN, len(iv))
-		if err != nil {
-			return nil, fmt.Errorf("could not set IV len to %d: %w",
-				len(iv), err)
-		}
-		var eb ErrBuf
-		if C.X_EVP_DecryptInit_ex_e(ctx.ctx, nil, nil, nil, (*C.uchar)(&iv[0]),
-			(*C.char)(eb.Ptr()), C.size_t(eb.Len())) != 1 {
-			return nil, fmt.Errorf("failed to apply IV: %w", eb.Err())
-		}
+	if err := setGCMIV(ctx, iv, true); err != nil {
+		return nil, err
 	}
 	return &authDecryptionCipherCtx{decryptionCipherCtx: ctx}, nil
 }

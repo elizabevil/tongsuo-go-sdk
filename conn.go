@@ -295,13 +295,13 @@ func (c *Conn) getErrorHandler(r sslResult, shuttingDown bool) func() error {
 	case sslErrorZeroReturn:
 		return func() error {
 			// The close result is not returned: the caller reports io.ErrUnexpectedEOF.
-			c.Close()
+			_ = c.Close()
 			return io.ErrUnexpectedEOF
 		}
 	case sslErrorWantRead:
 		// A write error of this background flush stays in the write BIO and
 		// surfaces on the next synchronous flush.
-		go c.flushOutputBuffer()
+		go func() { _ = c.flushOutputBuffer() }()
 		if shuttingDown {
 			// The close sequence is unidirectional: it flushes the output instead
 			// of waiting for the peer's close_notify or for a pending reader.
@@ -394,7 +394,8 @@ func (c *Conn) Handshake() error {
 	for errors.Is(err, errTryAgain) {
 		err = c.handleError(c.handshake())
 	}
-	go c.flushOutputBuffer()
+	// The flush error stays in the write BIO and surfaces on the next synchronous flush.
+	go func() { _ = c.flushOutputBuffer() }()
 	return err
 }
 
@@ -422,7 +423,7 @@ func (c *Conn) PeerCertificate() (*crypto.Certificate, error) {
 func (c *Conn) loadCertificateStack(sk *C.struct_stack_st_X509) []*crypto.Certificate {
 	skNum := int(C.X_sk_X509_num(sk))
 	rv := make([]*crypto.Certificate, 0, skNum)
-	for i := 0; i < skNum; i++ {
+	for i := range skNum {
 		x := C.X_sk_X509_value(sk, C.int(i))
 		// ref holds on to the underlying connection memory so we don't need to
 		// worry about incrementing refcounts manually or freeing the X509
@@ -568,7 +569,8 @@ func (c *Conn) Read(buf []byte) (int, error) {
 		n, errcb := c.read(buf)
 		err = c.handleError(errcb)
 		if err == nil {
-			go c.flushOutputBuffer()
+			// The flush error stays in the write BIO and surfaces on the next synchronous flush.
+			go func() { _ = c.flushOutputBuffer() }()
 			return n, nil
 		}
 
@@ -717,7 +719,7 @@ func (c *Conn) GetSession() ([]byte, error) {
 	// this modifies the value of buf (seriously), so we have to pass in a temp
 	// var so that we can actually read the bytes from buf.
 	tmp := buf
-	slen2 := C.i2d_SSL_SESSION(session, &tmp)
+	slen2 := C.i2d_SSL_SESSION(session, &tmp) //nolint:gocritic // generated cgo wrapper triggers a dupSubExpr false positive
 	if slen != slen2 {
 		return nil, fmt.Errorf("session had different lengths: %w", crypto.ErrSessionLength)
 	}
@@ -736,7 +738,7 @@ func (c *Conn) setSession(session []byte) error {
 	ptr := (*C.uchar)(cSession)
 	var eb crypto.ErrBuf
 	sess := C.X_d2i_SSL_SESSION_e(&ptr, C.long(len(session)),
-		(*C.char)(eb.Ptr()), C.size_t(eb.Len()))
+		(*C.char)(eb.Ptr()), C.size_t(eb.Len())) //nolint:gocritic // generated cgo wrapper triggers a dupSubExpr false positive
 	if sess == nil {
 		return fmt.Errorf("unable to load session: %w", eb.Err())
 	}
@@ -753,7 +755,7 @@ func (c *Conn) setSession(session []byte) error {
 func (c *Conn) GetALPNNegotiated() (string, error) {
 	var proto *C.uchar
 	var protoLen C.uint
-	C.SSL_get0_alpn_selected(c.ssl, &proto, &protoLen)
+	C.SSL_get0_alpn_selected(c.ssl, &proto, &protoLen) //nolint:gocritic // generated cgo wrapper triggers a dupSubExpr false positive
 	if protoLen == 0 {
 		return "", fmt.Errorf("no ALPN protocol negotiated: %w", crypto.ErrNoALPN)
 	}
