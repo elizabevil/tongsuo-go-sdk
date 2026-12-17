@@ -26,7 +26,8 @@ import (
 
 	ts "github.com/tongsuo-project/tongsuo-go-sdk"
 	"github.com/tongsuo-project/tongsuo-go-sdk/crypto"
-	"github.com/tongsuo-project/tongsuo-go-sdk/utils"
+	"github.com/tongsuo-project/tongsuo-go-sdk/internal/errgroup"
+	"github.com/tongsuo-project/tongsuo-go-sdk/internal/future"
 )
 
 const (
@@ -112,13 +113,13 @@ func NetPipe(tb testing.TB) (net.Conn, net.Conn) {
 	defer lis.Close()
 
 	// Use Future pattern to create client connection asynchronously
-	clientFuture := utils.NewFuture()
+	clientFuture := future.NewFuture()
 	go func() {
 		clientFuture.Set(net.Dial(lis.Addr().Network(), lis.Addr().String()))
 	}()
 
 	var (
-		errs utils.ErrorGroup
+		errs errgroup.ErrorGroup
 		conn net.Conn
 		ok   bool
 	)
