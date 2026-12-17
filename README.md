@@ -32,7 +32,7 @@ make install
 Then install tongsuo-go-sdk:
 
 ```bash
-go get github.com/tongsuo-project/tongsuo-go-sdk
+go get github.com/elizabevil/tongsuo-go-sdk
 ```
 
 ### Run examples

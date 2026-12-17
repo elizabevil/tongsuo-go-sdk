@@ -20,7 +20,7 @@ import (
 	"encoding/hex"
 	"testing"
 
-	"github.com/tongsuo-project/tongsuo-go-sdk/crypto"
+	"github.com/elizabevil/tongsuo-go-sdk/crypto"
 )
 
 func TestSHA256HMAC(t *testing.T) {

@@ -1,3 +1,3 @@
-module github.com/tongsuo-project/tongsuo-go-sdk
+module github.com/elizabevil/tongsuo-go-sdk
 
 go 1.19

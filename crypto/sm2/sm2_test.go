@@ -13,8 +13,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/tongsuo-project/tongsuo-go-sdk/crypto"
-	"github.com/tongsuo-project/tongsuo-go-sdk/crypto/sm2"
+	"github.com/elizabevil/tongsuo-go-sdk/crypto"
+	"github.com/elizabevil/tongsuo-go-sdk/crypto/sm2"
 )
 
 const sm2Key1 = `-----BEGIN PRIVATE KEY-----

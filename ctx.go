@@ -26,7 +26,7 @@ import (
 	"time"
 	"unsafe"
 
-	"github.com/tongsuo-project/tongsuo-go-sdk/crypto"
+	"github.com/elizabevil/tongsuo-go-sdk/crypto"
 )
 
 var sslCtxIdx = C.X_SSL_CTX_new_index()

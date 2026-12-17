@@ -18,8 +18,8 @@ import (
 	"testing"
 	"time"
 
-	ts "github.com/tongsuo-project/tongsuo-go-sdk"
-	"github.com/tongsuo-project/tongsuo-go-sdk/crypto"
+	ts "github.com/elizabevil/tongsuo-go-sdk"
+	"github.com/elizabevil/tongsuo-go-sdk/crypto"
 )
 
 const (

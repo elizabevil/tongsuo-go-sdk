@@ -21,7 +21,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/tongsuo-project/tongsuo-go-sdk/crypto"
+	"github.com/elizabevil/tongsuo-go-sdk/crypto"
 )
 
 func TestCertGenerate(t *testing.T) {
