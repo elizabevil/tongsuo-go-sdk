@@ -21,3 +21,7 @@ crypto/test-runs/
 examples/cert_gen/
 .vscode/
 .idea/
+
+# Workspace build outputs and downloaded sources
+build/
+download/

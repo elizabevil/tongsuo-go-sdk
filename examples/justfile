@@ -1,0 +1,22 @@
+# 示例模块（examples/tongsuo-go）的静态检查与测试。
+# 由仓库根的 script/go.just 通过 mod examples 引用，也可以在 examples/ 下直接运行 just。
+
+# 示例模块的静态检查（gofmt + go fix + vet + build）：just examples check 8.5 musl static amd64
+check version libc="musl" link="static" arch="amd64":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    source ../script/lib.sh
+    sdk_env {{version}} {{libc}} {{link}} {{arch}}
+    require_prefix
+    check_go_module "$(sdk_dir)" "examples/tongsuo-go"
+
+# 示例测试（先跑 check）：示例模块 go test + SDK 自带示例冒烟：just examples test 8.5 musl static amd64
+test version libc="musl" link="static" arch="amd64": (check version libc link arch)
+    #!/usr/bin/env bash
+    set -euo pipefail
+    source ../script/lib.sh
+    sdk_env {{version}} {{libc}} {{link}} {{arch}}
+    require_prefix
+    cd "$(sdk_dir)"
+    go test ./...
+    bash "$ROOT/examples/smoke.sh"
