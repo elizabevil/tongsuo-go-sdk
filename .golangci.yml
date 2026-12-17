@@ -1,89 +1,82 @@
-linters:
-  enable-all: true
-  disable:
-    - ireturn
-    - gochecknoinits
-    - exhaustruct
-    - nlreturn
+version: "2"
 
-linters-settings:
-  cyclop:
-    max-complexity: 20
-  interfacebloat:
-    max: 11
-  lll:
-    line-length: 120
-  funlen:
-    lines: 120
-    statements: 80
-    ignore-comments: true
-  depguard:
+run:
+  timeout: 5m
+  tests: true
+
+linters:
+  enable:
+    - errcheck
+    - govet
+    - ineffassign
+    - staticcheck
+    - unused
+    - revive
+    - gocritic
+    - misspell
+    - goconst
+    - dupl
+    - funlen
+    - gocognit
+    - cyclop
+    - nolintlint
+    - modernize
+    - intrange
+    - usestdlibvars
+    - recvcheck
+    - errorlint
+    - forcetypeassert
+    - nilerr
+    - unparam
+    - wastedassign
+    - prealloc
+    - perfsprint
+    - unconvert
+    - sloglint
+    - loggercheck
+    - exhaustive
+  settings:
+    errcheck:
+      # CLI 输出到 stdout/stderr，写失败无补救手段，不纳入检查
+      exclude-functions:
+        - fmt.Fprint
+        - fmt.Fprintf
+        - fmt.Fprintln
+        - fmt.Print
+        - fmt.Printf
+        - fmt.Println
+    goconst:
+      # 测试里重复的夹具字符串用常量反而难读，只看生产代码
+      ignore-tests: true
+      min-occurrences: 3
+    dupl:
+      threshold: 150
+    funlen:
+      lines: 80
+      statements: 50
+    # 复杂度阈值=当前基线，只能降不能升（拆分函数后同步调低）
+    gocognit:
+      min-complexity: 45
+    cyclop:
+      max-complexity: 22
+    exhaustive:
+      # switch 里有 default 就算穷举：本仓大量 switch 是"特例 + 其余走默认"
+      default-signifies-exhaustive: true
+    nolintlint:
+      require-explanation: true
+      require-specific: true
+      allow-unused: false
+  exclusions:
     rules:
-      main:
-        allow:
-          - $gostd
-          - github.com/tongsuo-project/tongsuo-go-sdk
-          - github.com/tongsuo-project/tongsuo-go-sdk/crypto
-          - github.com/tongsuo-project/tongsuo-go-sdk/utils
+      # 测试代码里构造夹具时的写入失败会由后续断言暴露，不单独检查
+      - path: _test\.go
+        linters: [errcheck]
+      # 测试代码沿用 Ginkgo/Gomega 的点导入与下划线夹具名，保持可读性
+      - path: _test\.go
+        linters: [revive]
+        text: "dot-imports|var-naming"
 
 issues:
-  exclude:
-    - "variable name '(i|e|n|wg|md|ok|ca|bn|iv|ip|rv|rc|fn)' is too short for the scope of its usage"
-    - "parameter name '(e|r|s|ok|in|ip|iv|fn|rv)' is too short for the scope of its usage"
-  exclude-rules:
-    - path: crypto/sha1/sha1_test.go
-      linters:
-        - gosec
-    - path: crypto/md5/md5_test.go
-      linters:
-        - gosec
-    - path: conn.go
-      text: "Error return value of `c.flushOutputBuffer` is not checked"
-    - path: utils/errors.go
-      text: "do not define dynamic errors, use wrapped static errors instead:"
-    - path: ntls_test.go
-      text: "Error return value of `server.(Run|RunForALPN)` is not checked"
-    - path: ssl_test.go
-      text: "G402: TLS InsecureSkipVerify set true."
-    - path: crypto/key_test.go
-      text: "G101: Potential hardcoded credentials: (RSA|SSH \\(EC\\)) private key"
-    - path: ssl_test.go
-      text: "G101: Potential hardcoded credentials: (RSA|SSH \\(EC\\)) private key"
-    - path: ssl_test.go
-      text: "G402: TLS MinVersion too low."
-    - path: ctx.go
-      text: "Consider pre-allocating `protoList`"
-    - path: crypto/ciphers_gcm.go
-      text: "Magic number: (128|192|256), in <case> detected"
-    - path: .*\.go
-      text: "dupSubExpr: suspicious identical LHS and RHS for `==` operator"
-    - path: crypto/sm2/sm2.go
-      text: "return with no blank line before"
-    - path: crypto/bio.go
-      text: "return with no blank line before"
-    - path: crypto/bio.go
-      text: "(readBioMapping|writeBioMapping) is a global variable"
-    - path: crypto/key_test.go
-      text: "Function '(TestMarshal|TestMarshalEC)' has too many statements"
-    - path: ctx.go
-      text: "sslCtxIdx is a global variable"
-    - path: ssl.go
-      text: "sslIdx is a global variable"
-    - path: .*_test\.go
-      text: "cognitive complexity (.*) of func `(TestMarshalEC|TestMarshal|TestSessionReuse|TestNTLS)` is high"
-    - path: .*_test\.go
-      text: "cyclomatic complexity (.*) of func `(TestMarshalEC|TestMarshal)` is high"
-    - path: .*_test\.go
-      text: "calculated cyclomatic complexity for function (TestMarshal|TestMarshalEC) is (.*), max is (.*)"
-    - path: .*_test\.go
-      text: "error returned from external package is unwrapped"
-    - path: crypto/key.go
-      text: "`if curve == SM2Curve` has complex nested blocks \\(complexity: 6\\)"
-    - path: crypto/init.go
-      text: "do not define dynamic errors, use wrapped static errors instead:"
-    - path: http.go
-      text: "http.go:(.*): Line contains TODO/BUG/FIXME: \"TODO: http client integration\""
-    - path: ctx.go
-      text: "errorf: should replace errors.New"
-    - path: ctx.go
-      text: "do not define dynamic errors, use wrapped static errors instead:"
+  # Report every finding: the defaults silently cap repeated issues per linter.
+  max-issues-per-linter: 0
+  max-same-issues: 0
