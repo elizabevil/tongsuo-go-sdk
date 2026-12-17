@@ -28,7 +28,8 @@ import (
 	"unsafe"
 
 	"github.com/elizabevil/tongsuo-go-sdk/crypto"
-	"github.com/elizabevil/tongsuo-go-sdk/utils"
+	"github.com/elizabevil/tongsuo-go-sdk/internal/errgroup"
+	"github.com/elizabevil/tongsuo-go-sdk/internal/future"
 	"syscall"
 )
 
@@ -48,7 +49,7 @@ type Conn struct {
 	fromSSL        *crypto.WriteBio
 	isShutdown     bool
 	mtx            sync.Mutex
-	wantReadFuture *utils.Future
+	wantReadFuture *future.Future
 }
 
 type VerifyResult int
@@ -317,7 +318,7 @@ func (c *Conn) getErrorHandler(r sslResult, shuttingDown bool) func() error {
 				return errTryAgain
 			}
 		}
-		c.wantReadFuture = utils.NewFuture()
+		c.wantReadFuture = future.NewFuture()
 		wantReadFuture := c.wantReadFuture
 		return func() error {
 			var err error
@@ -524,7 +525,7 @@ func (c *Conn) Close() error {
 	}
 	c.isShutdown = true
 	c.mtx.Unlock()
-	var errs utils.ErrorGroup
+	var errs errgroup.ErrorGroup
 	errs.Add(c.shutdownLoop())
 	errs.Add(c.conn.Close())
 

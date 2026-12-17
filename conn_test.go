@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"github.com/elizabevil/tongsuo-go-sdk/crypto"
-	"github.com/elizabevil/tongsuo-go-sdk/utils"
+	"github.com/elizabevil/tongsuo-go-sdk/internal/future"
 )
 
 const (
@@ -198,7 +198,7 @@ func waitWantRead(t *testing.T, c *Conn) {
 // wait on the future held by a pending Read.
 func TestShutdownDoesNotWaitOnPendingRead(t *testing.T) {
 	c := newIdleConn()
-	c.wantReadFuture = utils.NewFuture() // a pending Read that never fires
+	c.wantReadFuture = future.NewFuture() // a pending Read that never fires
 
 	cb := c.getErrorHandler(sslResult{
 		rv:      sslCallFailed,
@@ -216,8 +216,8 @@ func TestShutdownDoesNotWaitOnPendingRead(t *testing.T) {
 // goroutine's future retries the SSL call once the future fires.
 func TestPendingReaderRetriesAfterFuture(t *testing.T) {
 	c := newIdleConn()
-	future := utils.NewFuture()
-	c.wantReadFuture = future
+	pending := future.NewFuture()
+	c.wantReadFuture = pending
 
 	cb := c.getErrorHandler(sslResult{
 		rv:      sslCallFailed,
@@ -225,7 +225,7 @@ func TestPendingReaderRetriesAfterFuture(t *testing.T) {
 		err:     crypto.ErrNoOpenSSLError,
 	}, false)
 
-	future.Set(nil, nil)
+	pending.Set(nil, nil)
 	if err := cb(); !errors.Is(err, errTryAgain) {
 		t.Fatalf("handler returned %v, want errTryAgain", err)
 	}
