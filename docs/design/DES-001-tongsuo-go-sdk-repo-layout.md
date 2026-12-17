@@ -51,13 +51,15 @@ Tongsuo-Build/                      go-sdk 仓库根
 命名是「主体-动作」平铺：`tongsuo-fetch`、`tongsuo-build`、`tongsuo-verify`、
 `curl-build`、`certs-generate`、`certs-generate-go`、`examples-build`、`examples-demo`、
 `examples-interop`、`check`、`test`、`all`、`matrix`、`clean`、`doctor`；示例模块
-另有 `examples/justfile`，是 just 的 mod，提供 `just examples check` 与
-`just examples test`。
+另有 `examples/justfile`，是 just 的 mod，提供 `just examples build`、
+`just examples check` 与 `just examples test`；`build` 把仓库根 module 的十个
+SDK 自带示例编译到 `build/<vdir>/examples-<arch>-<libc>`。
 
 参数统一为 `version libc link arch`：`libc` 取 `musl`/`glibc`，`link` 取
 `static`/`dynamic`，musl 只支持 static；`sdk_env` 校验三个维度并给出明确报错。
 静态检查只有 `check` 一个入口（两个模块的 gofmt、go fix、vet、build），`test` 依赖 `check`
-再跑两个模块的 `go test`，`examples test` 还会跑 `examples/smoke.sh`。
+再跑两个模块的 `go test`；`examples test` 先 `examples build`，再用 `EXAMPLES_DIR`
+让 `examples/smoke.sh` 直接运行 build 产出的那十个示例二进制。
 
 产物目录是「工具-架构-libc」：`tongsuo-<arch>-<libc>`（glibc static 带 `-static`）、
 `curl-<arch>-<libc>`、`bin-<arch>-<libc>`；`sdk_env` 导出 `LIBC_TAG`。

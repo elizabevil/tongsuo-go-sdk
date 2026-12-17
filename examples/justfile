@@ -1,5 +1,21 @@
-# 示例模块（examples/tongsuo-go）的静态检查与测试。
+# 示例模块（examples/tongsuo-go）的检查、测试与 SDK 自带示例的编译。
 # 由仓库根的 script/go.just 通过 mod examples 引用，也可以在 examples/ 下直接运行 just。
+
+# 编译 SDK 自带示例（仓库根 module 的 examples/，十个 main 包）到 build/<vdir>/examples-<arch>-<libc>
+build version libc="musl" link="static" arch="amd64":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    source ../script/lib.sh
+    sdk_env {{version}} {{libc}} {{link}} {{arch}}
+    require_prefix
+
+    out="$ROOT/build/$VDIR/examples-{{arch}}-$LIBC_TAG"
+    mkdir -p "$out"
+    cd "$(fork_dir)"
+    for ex in cert_gen hmac_sm3 sm2_encrypt sm2_keygen sm2_sign sm2_signasn1 sm3 sm4 tlcp_client tlcp_server; do
+        go build -o "$out/$ex" "./examples/$ex"
+        echo "  $out/$ex"
+    done
 
 # 示例模块的静态检查（gofmt + go fix + vet + build）：just examples check 8.5 musl static amd64
 check version libc="musl" link="static" arch="amd64":
@@ -10,8 +26,9 @@ check version libc="musl" link="static" arch="amd64":
     require_prefix
     check_go_module "$(sdk_dir)" "examples/tongsuo-go"
 
-# 示例测试（先跑 check）：示例模块 go test + SDK 自带示例冒烟：just examples test 8.5 musl static amd64
-test version libc="musl" link="static" arch="amd64": (check version libc link arch)
+# 示例测试（先跑 check 与 build）：示例模块 go test + 冒烟运行 build 产出的十个 SDK 示例
+# just examples test 8.5 musl static amd64
+test version libc="musl" link="static" arch="amd64": (check version libc link arch) (build version libc link arch)
     #!/usr/bin/env bash
     set -euo pipefail
     source ../script/lib.sh
@@ -19,4 +36,4 @@ test version libc="musl" link="static" arch="amd64": (check version libc link ar
     require_prefix
     cd "$(sdk_dir)"
     go test ./...
-    bash "$ROOT/examples/smoke.sh"
+    EXAMPLES_DIR="$ROOT/build/$VDIR/examples-{{arch}}-$LIBC_TAG" bash "$ROOT/examples/smoke.sh"
