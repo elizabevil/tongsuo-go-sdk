@@ -1,15 +1,25 @@
 package crypto
 
 import (
+	"errors"
 	"sync"
 	"testing"
 )
 
-// TestLoadPrivateKeyBadPEMConcurrent checks that concurrent failure paths
-// never return an empty error.
-// Background: the ERR queue is per thread and cgo calls may be scheduled on
-// another thread; the error must be captured inside the same C call
-// (X_*_e wrappers), otherwise concurrent callers may see an empty error.
+// TestErrBufEmptyReturnsSentinel checks that an ErrBuf without captured text
+// yields the sentinel error.
+func TestErrBufEmptyReturnsSentinel(t *testing.T) {
+	var eb ErrBuf
+	if eb.HasText() {
+		t.Fatal("fresh ErrBuf should be empty")
+	}
+	if err := eb.Err(); !errors.Is(err, ErrNoOpenSSLError) {
+		t.Fatalf("Err() = %v, want %v", err, ErrNoOpenSSLError)
+	}
+}
+
+// TestLoadPrivateKeyBadPEMConcurrent checks that error messages from concurrent
+// failing PEM loads are never empty.
 func TestLoadPrivateKeyBadPEMConcurrent(t *testing.T) {
 	bad := []byte("-----BEGIN PRIVATE KEY-----\nAAAA\n-----END PRIVATE KEY-----\n")
 

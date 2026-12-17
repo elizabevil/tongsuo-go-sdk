@@ -217,9 +217,15 @@ func (c *Conn) fillInputBuffer() error {
 			continue
 		}
 
+		if n > 0 {
+			// Buffered data is consumed by retrying the SSL call; the next read
+			// reports any pending error or EOF.
+			return nil
+		}
+
 		if errors.Is(err, io.EOF) {
 			c.intoSSL.MarkEOF()
-			return c.Close()
+			return io.EOF
 		}
 
 		if err != nil {
@@ -239,15 +245,67 @@ func (c *Conn) flushOutputBuffer() error {
 	return nil
 }
 
-func (c *Conn) getErrorHandler(rv C.int, errcode C.int, errno error, sslErr error) func() error {
-	switch errcode {
-	case C.SSL_ERROR_ZERO_RETURN:
+// SSL return and error codes used by the connection error handling.
+const (
+	// sslCallFailed is the return value of an SSL_* call that failed; 0 means
+	// the operation is not finished yet.
+	sslCallFailed = -1
+
+	sslErrorZeroReturn = C.SSL_ERROR_ZERO_RETURN
+	sslErrorWantRead   = C.SSL_ERROR_WANT_READ
+	sslErrorWantWrite  = C.SSL_ERROR_WANT_WRITE
+	sslErrorSyscall    = C.SSL_ERROR_SYSCALL
+)
+
+// sslResult holds what one SSL call returned and captured in the same C call.
+type sslResult struct {
+	rv      C.int
+	errcode C.int
+	errno   error // system errno, nil when unset
+	err     error // OpenSSL error text, crypto.ErrNoOpenSSLError when the queue was empty
+	hadErr  bool  // whether the OpenSSL error queue held entries during the call
+}
+
+// sslOp carries the C-side output parameters of one SSL call.
+type sslOp struct {
+	errcode C.int
+	cerrno  C.int
+	eb      crypto.ErrBuf
+}
+
+// result collects the captured values once the call returned rv.
+func (o *sslOp) result(rv C.int) sslResult {
+	res := sslResult{
+		rv:      rv,
+		errcode: o.errcode,
+		err:     o.eb.Err(),
+		hadErr:  o.eb.HasText(),
+	}
+	if o.cerrno != 0 {
+		res.errno = syscall.Errno(o.cerrno)
+	}
+	return res
+}
+
+// getErrorHandler builds the error-handling closure for a failed SSL call.
+// shuttingDown is true when the call comes from the close sequence.
+func (c *Conn) getErrorHandler(r sslResult, shuttingDown bool) func() error {
+	switch r.errcode {
+	case sslErrorZeroReturn:
 		return func() error {
+			// The close result is not returned: the caller reports io.ErrUnexpectedEOF.
 			c.Close()
 			return io.ErrUnexpectedEOF
 		}
-	case C.SSL_ERROR_WANT_READ:
+	case sslErrorWantRead:
+		// A write error of this background flush stays in the write BIO and
+		// surfaces on the next synchronous flush.
 		go c.flushOutputBuffer()
+		if shuttingDown {
+			// The close sequence is unidirectional: it flushes the output instead
+			// of waiting for the peer's close_notify or for a pending reader.
+			return func() error { return c.flushOutputBuffer() }
+		}
 		if c.wantReadFuture != nil {
 			wantReadFuture := c.wantReadFuture
 			return func() error {
@@ -255,7 +313,8 @@ func (c *Conn) getErrorHandler(rv C.int, errcode C.int, errno error, sslErr erro
 				if err != nil {
 					return fmt.Errorf("want read future get error: %w", err)
 				}
-				return nil
+				// Another goroutine filled the input buffer; retry the SSL call.
+				return errTryAgain
 			}
 		}
 		c.wantReadFuture = utils.NewFuture()
@@ -278,7 +337,7 @@ func (c *Conn) getErrorHandler(rv C.int, errcode C.int, errno error, sslErr erro
 			err = errTryAgain
 			return err
 		}
-	case C.SSL_ERROR_WANT_WRITE:
+	case sslErrorWantWrite:
 		return func() error {
 			err := c.flushOutputBuffer()
 			if err != nil {
@@ -286,32 +345,20 @@ func (c *Conn) getErrorHandler(rv C.int, errcode C.int, errno error, sslErr erro
 			}
 			return errTryAgain
 		}
-	case C.SSL_ERROR_SYSCALL:
+	case sslErrorSyscall:
 		var err error
-		if C.ERR_peek_error() == 0 {
-			switch rv {
-			case 0:
-				err = fmt.Errorf("protocol-violating: %w", crypto.ErrUnexpectedEOF)
-			case -1:
-				err = errno
-			default:
-				err = sslErrOrPop(sslErr)
-			}
-		} else {
-			err = sslErrOrPop(sslErr)
+		switch {
+		case !r.hadErr && r.rv == 0:
+			err = fmt.Errorf("protocol-violating: %w", crypto.ErrUnexpectedEOF)
+		case !r.hadErr && r.rv == sslCallFailed && r.errno != nil:
+			err = r.errno
+		default:
+			err = r.err
 		}
 		return func() error { return fmt.Errorf("syscall error: %w", err) }
 	default:
-		err := sslErrOrPop(sslErr)
-		return func() error { return fmt.Errorf("SSL error: %w", err) }
+		return func() error { return fmt.Errorf("SSL error: %w", r.err) }
 	}
-}
-
-func sslErrOrPop(e error) error {
-	if e != nil {
-		return e
-	}
-	return crypto.PopError()
 }
 
 func (c *Conn) handleError(errcb func() error) error {
@@ -329,19 +376,13 @@ func (c *Conn) handshake() func() error {
 		return func() error { return io.ErrUnexpectedEOF }
 	}
 
-	var errcode, cerrno C.int
-	var eb crypto.ErrBuf
-	rv := C.X_SSL_do_handshake_e(c.ssl, &errcode, &cerrno,
-		(*C.char)(eb.Ptr()), C.size_t(eb.Len()))
+	var op sslOp
+	rv := C.X_SSL_do_handshake_e(c.ssl, &op.errcode, &op.cerrno,
+		(*C.char)(op.eb.Ptr()), C.size_t(op.eb.Len()))
 	if rv > 0 {
 		return nil
 	}
-
-	var errno error
-	if cerrno != 0 {
-		errno = syscall.Errno(cerrno)
-	}
-	return c.getErrorHandler(rv, errcode, errno, eb.Err())
+	return c.getErrorHandler(op.result(rv), false)
 }
 
 // Handshake performs an SSL handshake. If a handshake is not manually
@@ -428,15 +469,11 @@ func (c *Conn) ConnectionState() ConnectionState {
 func (c *Conn) shutdown() func() error {
 	c.mtx.Lock()
 	defer c.mtx.Unlock()
-	var errcode, cerrno C.int
-	var eb crypto.ErrBuf
-	rv := C.X_SSL_shutdown_e(c.ssl, &errcode, &cerrno, (*C.char)(eb.Ptr()), C.size_t(eb.Len()))
+	var op sslOp
+	rv := C.X_SSL_shutdown_e(c.ssl, &op.errcode, &op.cerrno,
+		(*C.char)(op.eb.Ptr()), C.size_t(op.eb.Len()))
 	if rv > 0 {
 		return nil
-	}
-	var errno error
-	if cerrno != 0 {
-		errno = syscall.Errno(cerrno)
 	}
 	if rv == 0 {
 		// The OpenSSL docs say that in this case, the shutdown is not
@@ -451,7 +488,7 @@ func (c *Conn) shutdown() func() error {
 		return nil
 	}
 
-	return c.getErrorHandler(rv, errcode, errno, eb.Err())
+	return c.getErrorHandler(op.result(rv), true)
 }
 
 func (c *Conn) shutdownLoop() error {
@@ -508,18 +545,13 @@ func (c *Conn) read(buf []byte) (int, func() error) {
 	if c.isShutdown {
 		return 0, func() error { return io.EOF }
 	}
-	var errcode, cerrno C.int
-	var eb crypto.ErrBuf
-	rv := C.X_SSL_read_e(c.ssl, unsafe.Pointer(&buf[0]), C.int(len(buf)), &errcode, &cerrno,
-		(*C.char)(eb.Ptr()), C.size_t(eb.Len()))
+	var op sslOp
+	rv := C.X_SSL_read_e(c.ssl, unsafe.Pointer(&buf[0]), C.int(len(buf)),
+		&op.errcode, &op.cerrno, (*C.char)(op.eb.Ptr()), C.size_t(op.eb.Len()))
 	if rv > 0 {
 		return int(rv), nil
 	}
-	var errno error
-	if cerrno != 0 {
-		errno = syscall.Errno(cerrno)
-	}
-	return 0, c.getErrorHandler(rv, errcode, errno, eb.Err())
+	return 0, c.getErrorHandler(op.result(rv), false)
 }
 
 // Read reads up to len(buf) bytes into buf. It returns the number of bytes read
@@ -557,18 +589,13 @@ func (c *Conn) write(buf []byte) (int, func() error) {
 		return 0, func() error { return err }
 	}
 
-	var errcode, cerrno C.int
-	var eb crypto.ErrBuf
-	rv := C.X_SSL_write_e(c.ssl, unsafe.Pointer(&buf[0]), C.int(len(buf)), &errcode, &cerrno,
-		(*C.char)(eb.Ptr()), C.size_t(eb.Len()))
+	var op sslOp
+	rv := C.X_SSL_write_e(c.ssl, unsafe.Pointer(&buf[0]), C.int(len(buf)),
+		&op.errcode, &op.cerrno, (*C.char)(op.eb.Ptr()), C.size_t(op.eb.Len()))
 	if rv > 0 {
 		return int(rv), nil
 	}
-	var errno error
-	if cerrno != 0 {
-		errno = syscall.Errno(cerrno)
-	}
-	return 0, c.getErrorHandler(rv, errcode, errno, eb.Err())
+	return 0, c.getErrorHandler(op.result(rv), false)
 }
 
 // Write will encrypt the contents of b and write it to the underlying stream.

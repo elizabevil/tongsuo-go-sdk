@@ -8,20 +8,23 @@ import (
 	"unsafe"
 )
 
-// ErrBufSize is the buffer size in bytes used to capture OpenSSL error text in one cgo call.
+// ErrBufSize is the size in bytes of the buffer that captures OpenSSL error text
+// during a single cgo call.
 const ErrBufSize = 1024
 
-// ErrBuf holds the OpenSSL error text captured during one cgo call.
-//
-// The Go scheduler may migrate a cgo call to another OS thread, while
-// ERR_get_error reads the current thread's error queue; errors must therefore
-// be captured inside the same C call as the operation, with a caller-provided
-// buffer (used with the *_e wrappers).
+// ErrNoOpenSSLError reports a failed operation that left no entry in the OpenSSL
+// error queue.
+var ErrNoOpenSSLError = errors.New("no openssl error detail")
+
+// ErrBuf holds the OpenSSL error text captured during a single cgo call.
+// The text must be captured inside the C wrapper that performed the operation,
+// because ERR_get_error reads the calling thread's queue and a cgo call may run
+// on another thread.
 type ErrBuf struct {
 	buf [ErrBufSize]byte
 }
 
-// Ptr returns the buffer pointer for C wrappers to write the error text into.
+// Ptr returns the buffer pointer the C wrapper writes the error text to.
 func (b *ErrBuf) Ptr() unsafe.Pointer {
 	return unsafe.Pointer(&b.buf[0])
 }
@@ -31,10 +34,17 @@ func (b *ErrBuf) Len() int {
 	return len(b.buf)
 }
 
-// Err converts the captured text into an error; it falls back to PopError when the text is empty.
+// HasText reports whether error text was captured, i.e. whether the OpenSSL
+// error queue was non-empty during the call.
+func (b *ErrBuf) HasText() bool {
+	return b.buf[0] != 0
+}
+
+// Err converts the captured text to an error, or returns ErrNoOpenSSLError when
+// no text was captured.
 func (b *ErrBuf) Err() error {
 	if msg := C.GoString((*C.char)(b.Ptr())); msg != "" {
 		return errors.New(msg)
 	}
-	return PopError()
+	return ErrNoOpenSSLError
 }

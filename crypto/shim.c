@@ -648,6 +648,10 @@ int X_SSL_do_handshake_e(SSL *ssl, int *out_errcode, int *out_errno,
 	if (out_errno != NULL)
 		*out_errno = 0;
 
+	/* SSL_get_error requires an empty error queue before the call; cgo OS
+	 * threads are shared by goroutines, so errors left by other calls are
+	 * cleared first. */
+	ERR_clear_error();
 	rv = SSL_do_handshake(ssl);
 	if (rv <= 0) {
 		/* SSL_get_error reads the error queue, so it must run before the text
@@ -672,6 +676,7 @@ int X_SSL_read_e(SSL *ssl, void *buf, int num, int *out_errcode,
 	if (out_errno != NULL)
 		*out_errno = 0;
 
+	ERR_clear_error();
 	rv = SSL_read(ssl, buf, num);
 	if (rv <= 0) {
 		if (out_errcode != NULL)
@@ -694,6 +699,7 @@ int X_SSL_write_e(SSL *ssl, const void *buf, int num, int *out_errcode,
 	if (out_errno != NULL)
 		*out_errno = 0;
 
+	ERR_clear_error();
 	rv = SSL_write(ssl, buf, num);
 	if (rv <= 0) {
 		if (out_errcode != NULL)
@@ -907,6 +913,7 @@ int X_SSL_shutdown_e(SSL *ssl, int *out_errcode, int *out_errno,
 		*out_errcode = 0;
 	if (out_errno != NULL)
 		*out_errno = 0;
+	ERR_clear_error();
 	r = SSL_shutdown(ssl);
 	if (r <= 0) {
 		if (out_errcode != NULL)
