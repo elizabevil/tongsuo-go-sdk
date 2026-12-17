@@ -15,6 +15,7 @@
 package crypto_test
 
 import (
+	"errors"
 	"math/big"
 	"os"
 	"path/filepath"
@@ -176,7 +177,7 @@ func TestCAGenerateSM2(t *testing.T) {
 	dirName := filepath.Join("test-runs", "TestCAGenerateSM2")
 	_, err := os.Stat(dirName)
 
-	if os.IsNotExist(err) {
+	if errors.Is(err, os.ErrNotExist) {
 		err := os.MkdirAll(dirName, 0o755)
 		if err != nil {
 			t.Logf("Failed to create the directory: %v\n", err)

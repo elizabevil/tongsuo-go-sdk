@@ -26,7 +26,7 @@ import (
 func TestSHA1(t *testing.T) {
 	t.Parallel()
 
-	for i := 0; i < 100; i++ {
+	for i := range 100 {
 		buf := make([]byte, 10*1024-i)
 		if _, err := io.ReadFull(rand.Reader, buf); err != nil {
 			t.Fatal(err)
@@ -55,7 +55,7 @@ func TestSHA1Writer(t *testing.T) {
 
 	hash := sha1.New()
 
-	for i := 0; i < 100; i++ {
+	for i := range 100 {
 		if err := ohash.Reset(); err != nil {
 			t.Fatal(err)
 		}
