@@ -8,7 +8,7 @@ import (
 	"github.com/elizabevil/tongsuo-go-sdk/crypto/sm2"
 )
 
-var sm2_key1 = []byte(`-----BEGIN PRIVATE KEY-----
+var sm2Key1 = []byte(`-----BEGIN PRIVATE KEY-----
 MIGHAgEAMBMGByqGSM49AgEGCCqBHM9VAYItBG0wawIBAQQg0JFWczAXva2An9m7
 2MaT9gIwWTFptvlKrxyO4TjMmbWhRANCAAQ5OirZ4n5DrKqrhaGdO4VZHhRAYVcX
 Wt3Te/d/8Mr57Tf886i09VwDhSMmH8pmNq/mp6+ioUgqYG9cs6GLLioe
@@ -18,7 +18,7 @@ Wt3Te/d/8Mr57Tf886i09VwDhSMmH8pmNq/mp6+ioUgqYG9cs6GLLioe
 func main() {
 	data := []byte("hello world")
 
-	priv, err := crypto.LoadPrivateKeyFromPEM(sm2_key1)
+	priv, err := crypto.LoadPrivateKeyFromPEM(sm2Key1)
 	if err != nil {
 		panic(err)
 	}

@@ -1,6 +1,3 @@
-# This workflow will build a golang project
-# For more information see: https://docs.github.com/en/actions/automating-builds-and-tests/building-and-testing-go
-
 name: CI
 
 on: [push, pull_request]
@@ -8,25 +5,35 @@ on: [push, pull_request]
 jobs:
   golang-lint:
     runs-on: ubuntu-22.04
+    env:
+      CGO_CFLAGS: "-Wall -I${{ runner.temp }}/tongsuo/include -Wno-deprecated-declarations"
+      CGO_LDFLAGS: "-L${{ runner.temp }}/tongsuo/lib"
+      LD_LIBRARY_PATH: "${{ runner.temp }}/tongsuo/lib"
     steps:
-    - uses: actions/checkout@v3
+    - uses: actions/checkout@v4
 
     - name: Set up Go
-      uses: actions/setup-go@v3
+      uses: actions/setup-go@v5
       with:
         go-version: 1.26.0
 
-    - name: Go fmt Check
-      uses: Jerome1337/gofmt-action@v1.0.5
-      with:
-        gofmt-path: './'
-        gofmt-flags: '-l -d'
+    - name: Go fmt
+      run: |
+        files=$(git ls-files '*.go')
+        unformatted=$(gofmt -l $files)
+        if [ -n "$unformatted" ]; then
+          printf '%s\n' "$unformatted"
+          exit 1
+        fi
 
     - name: Go Mod
-      run: go mod tidy
+      run: |
+        go mod tidy
+        git diff --exit-code go.mod go.sum
+        (cd examples/tongsuo-go && go mod tidy && git diff --exit-code go.mod go.sum)
 
     - name: Clone Tongsuo
-      uses: actions/checkout@v3
+      uses: actions/checkout@v4
       with:
         repository: Tongsuo-Project/Tongsuo
         path: Tongsuo
@@ -39,32 +46,49 @@ jobs:
         make -j4
         make install
 
+    - name: Go Fix
+      run: |
+        source script/lib.sh
+        check_go_fix . "root"
+        check_go_fix examples/tongsuo-go "examples/tongsuo-go"
+
     - name: Golang lint
       run: |
         curl -sSfL https://raw.githubusercontent.com/golangci/golangci-lint/master/install.sh | sh -s -- -b /usr/local/bin v2.15.0
-        LD_LIBRARY_PATH=${RUNNER_TEMP}/tongsuo/lib CGO_CFLAGS="-Wall -I${RUNNER_TEMP}/tongsuo/include -Wno-deprecated-declarations" CGO_LDFLAGS="-L${RUNNER_TEMP}/tongsuo/lib" golangci-lint run ./...
+        golangci-lint run ./...
 
+    - name: Examples module lint
+      run: |
+        cd examples/tongsuo-go
+        go vet ./...
+        golangci-lint run --config ../../.golangci.yml ./...
 
   build-and-test:
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest]
+        tongsuo: [8.5.0, 8.4-stable]
     runs-on: ${{matrix.os}}
+    env:
+      CGO_CFLAGS: "-Wall -I${{ runner.temp }}/tongsuo/include -Wno-deprecated-declarations"
+      CGO_LDFLAGS: "-L${{ runner.temp }}/tongsuo/lib"
+      LD_LIBRARY_PATH: "${{ runner.temp }}/tongsuo/lib"
+      DYLD_LIBRARY_PATH: "${{ runner.temp }}/tongsuo/lib"
     steps:
-    - uses: actions/checkout@v3
+    - uses: actions/checkout@v4
 
     - name: Set up Go
-      uses: actions/setup-go@v3
+      uses: actions/setup-go@v5
       with:
         go-version: 1.26.0
 
     - name: Clone Tongsuo
-      uses: actions/checkout@v3
+      uses: actions/checkout@v4
       with:
         repository: Tongsuo-Project/Tongsuo
         path: Tongsuo
-        ref: 8.5.0
+        ref: ${{ matrix.tongsuo }}
 
     - name: Build Tongsuo
       run: |
@@ -74,36 +98,61 @@ jobs:
         make install
 
     - name: Build
-      run: CGO_CFLAGS="-Wall -I${RUNNER_TEMP}/tongsuo/include -Wno-deprecated-declarations" CGO_LDFLAGS="-L${RUNNER_TEMP}/tongsuo/lib" go build
+      run: go build ./...
+
+    - name: Test with race detector on Ubuntu
+      if: matrix.os == 'ubuntu-latest'
+      run: |
+        go test -race ./...
+        (cd examples/tongsuo-go && go test -race ./...)
 
     - name: Test on Ubuntu
-      run: LD_LIBRARY_PATH=${RUNNER_TEMP}/tongsuo/lib CGO_CFLAGS="-Wall -I${RUNNER_TEMP}/tongsuo/include -Wno-deprecated-declarations" CGO_LDFLAGS="-L${RUNNER_TEMP}/tongsuo/lib" go test ./...
       if: matrix.os == 'ubuntu-latest'
+      run: |
+        go test -coverprofile=coverage.out ./...
+        go tool cover -func=coverage.out | tail -1
+        (cd examples/tongsuo-go && go test -cover ./...)
 
     - name: Test on macOS
-      run: DYLD_LIBRARY_PATH=${RUNNER_TEMP}/tongsuo/lib CGO_CFLAGS="-Wall -I${RUNNER_TEMP}/tongsuo/include -Wno-deprecated-declarations" CGO_LDFLAGS="-L${RUNNER_TEMP}/tongsuo/lib" go test ./...
       if: matrix.os == 'macos-latest'
+      run: |
+        go test ./...
+        (cd examples/tongsuo-go && go test ./...)
+
+    - name: Smoke examples on Ubuntu
+      if: matrix.os == 'ubuntu-latest' && matrix.tongsuo == '8.5.0'
+      run: bash examples/smoke.sh
+
+    - name: Fuzz smoke on Ubuntu
+      if: matrix.os == 'ubuntu-latest' && matrix.tongsuo == '8.5.0'
+      run: bash script/fuzz-smoke.sh 10s
 
   build-static:
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest]
+        tongsuo: [8.5.0, 8.4-stable]
     runs-on: ${{matrix.os}}
+    env:
+      CGO_CFLAGS: "-Wall -I${{ runner.temp }}/tongsuo/include -Wno-deprecated-declarations"
+      CGO_LDFLAGS: "-L${{ runner.temp }}/tongsuo/lib"
+      LD_LIBRARY_PATH: "${{ runner.temp }}/tongsuo/lib"
+      DYLD_LIBRARY_PATH: "${{ runner.temp }}/tongsuo/lib"
     steps:
-    - uses: actions/checkout@v3
+    - uses: actions/checkout@v4
 
     - name: Set up Go
-      uses: actions/setup-go@v3
+      uses: actions/setup-go@v5
       with:
         go-version: 1.26.0
 
     - name: Clone Tongsuo
-      uses: actions/checkout@v3
+      uses: actions/checkout@v4
       with:
         repository: Tongsuo-Project/Tongsuo
         path: tongsuo
-        ref: 8.5.0
+        ref: ${{ matrix.tongsuo }}
 
     - name: Build Tongsuo Static
       run: |
@@ -113,28 +162,102 @@ jobs:
         make install
 
     - name: Build
-      run: CGO_CFLAGS="-Wall -I${RUNNER_TEMP}/tongsuo/include -Wno-deprecated-declarations" CGO_LDFLAGS="-L${RUNNER_TEMP}/tongsuo/lib" go build
+      run: go build ./...
 
     - name: Test on Ubuntu
-      run: LD_LIBRARY_PATH=${RUNNER_TEMP}/tongsuo/lib CGO_CFLAGS="-Wall -I${RUNNER_TEMP}/tongsuo/include -Wno-deprecated-declarations" CGO_LDFLAGS="-L${RUNNER_TEMP}/tongsuo/lib" go test ./...
       if: matrix.os == 'ubuntu-latest'
+      run: |
+        go test ./...
+        (cd examples/tongsuo-go && go test ./...)
 
     - name: Test on macOS
-      run: DYLD_LIBRARY_PATH=${RUNNER_TEMP}/tongsuo/lib CGO_CFLAGS="-Wall -I${RUNNER_TEMP}/tongsuo/include -Wno-deprecated-declarations" CGO_LDFLAGS="-L${RUNNER_TEMP}/tongsuo/lib" go test ./...
       if: matrix.os == 'macos-latest'
+      run: |
+        go test ./...
+        (cd examples/tongsuo-go && go test ./...)
+
+  cross-test:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: Set up Go
+      uses: actions/setup-go@v5
+      with:
+        go-version: 1.26.0
+
+    - name: Install cross toolchains
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y musl-tools qemu-user gcc-aarch64-linux-gnu
+        sudo ln -sf /usr/bin/musl-gcc /usr/local/bin/x86_64-linux-musl-gcc
+        curl -sSL https://musl.cc/aarch64-linux-musl-cross.tgz | sudo tar -C /opt -xz
+        echo "/opt/aarch64-linux-musl-cross/bin" >> "$GITHUB_PATH"
+
+    - uses: docker/setup-qemu-action@v3
+
+    - name: Install just
+      run: |
+        mkdir -p "$HOME/.local/bin"
+        curl -sSfL https://just.systems/install.sh | bash -s -- --to "$HOME/.local/bin"
+        echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+    - name: Test musl static amd64
+      run: |
+        just tongsuo-build 8.5 musl static amd64
+        just test 8.5 musl static amd64
+
+    - name: Test musl static arm64
+      run: |
+        just tongsuo-build 8.5 musl static arm64
+        just test 8.5 musl static arm64
+
+    - name: Test glibc dynamic arm64
+      run: |
+        just tongsuo-build 8.5 glibc dynamic arm64
+        just test 8.5 glibc dynamic arm64
+
+  interop:
+    runs-on: ubuntu-22.04
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: Set up Go
+      uses: actions/setup-go@v5
+      with:
+        go-version: 1.26.0
+
+    - name: Install build dependencies
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y autoconf automake libtool pkg-config
+
+    - name: Install just
+      run: |
+        mkdir -p "$HOME/.local/bin"
+        curl -sSfL https://just.systems/install.sh | bash -s -- --to "$HOME/.local/bin"
+        echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+    - name: Build Tongsuo and curl
+      run: |
+        just tongsuo-build 8.5 glibc dynamic amd64
+        just curl-build 8.5 glibc dynamic amd64
+
+    - name: Run interop checks
+      run: just examples-interop 8.5 glibc dynamic amd64
 
   build-on-windows:
     runs-on: windows-latest
     steps:
-    - uses: actions/checkout@v3
+    - uses: actions/checkout@v4
 
     - name: Set up Go
-      uses: actions/setup-go@v3
+      uses: actions/setup-go@v5
       with:
         go-version: 1.26.0
 
     - name: Clone Tongsuo
-      uses: actions/checkout@v3
+      uses: actions/checkout@v4
       with:
         repository: Tongsuo-Project/Tongsuo
         path: Tongsuo
@@ -156,7 +279,7 @@ jobs:
       shell: cmd
       run: |
         set CGO_CFLAGS=-Wall -I%RUNNER_TEMP%\tongsuo\include -Wno-deprecated-declarations
-        set CGO_LDFLAGS=-L%RUNNER_TEMP%\tongsuo\lib"
+        set CGO_LDFLAGS=-L%RUNNER_TEMP%\tongsuo\lib
         go build
 
     - name: Set PATH for go test runtime library search

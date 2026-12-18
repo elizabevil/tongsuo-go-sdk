@@ -36,6 +36,13 @@ linters:
     - loggercheck
     - exhaustive
   settings:
+    revive:
+      rules:
+        # Public API documentation and package comments are tracked separately.
+        - name: exported
+          disabled: true
+        - name: package-comments
+          disabled: true
     errcheck:
       # CLI output goes to stdout/stderr; a write failure has no recovery path, so it is not checked.
       exclude-functions:
@@ -75,6 +82,12 @@ linters:
       - path: _test\.go
         linters: [revive]
         text: "dot-imports|var-naming"
+      # Long table-driven tests are accepted; SDK code keeps the complexity limits.
+      - path: _test\.go
+        linters: [cyclop, funlen, gocognit]
+      # Single-file runnable examples are optimized for readability, not splitting.
+      - path: ^examples/
+        linters: [cyclop, funlen, gocognit]
 
 issues:
   # Report every finding: the defaults silently cap repeated issues per linter.

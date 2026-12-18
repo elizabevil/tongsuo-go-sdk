@@ -57,9 +57,8 @@ func ReadCertificateFiles(dirPath string) (map[string]crypto.GMDoubleCertKey, er
 
 func handleConn(conn net.Conn) {
 	defer func(conn net.Conn) {
-		err := conn.Close()
-		if err != nil {
-		}
+		// The connection is already being torn down; a close error is not actionable.
+		_ = conn.Close()
 	}(conn)
 
 	// Read incoming data into buffer
