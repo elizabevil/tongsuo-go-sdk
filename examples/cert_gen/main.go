@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/elizabevil/tongsuo-go-sdk/crypto"
+	"github.com/elizabevil/tongsuo-go-sdk/v2/crypto"
 )
 
 const genPath = "./examples/cert_gen/"

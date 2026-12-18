@@ -10,7 +10,7 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/elizabevil/tongsuo-go-sdk/crypto"
+	"github.com/elizabevil/tongsuo-go-sdk/v2/crypto"
 )
 
 // Files 是生成出来的证书/私钥路径集合。

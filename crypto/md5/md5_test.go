@@ -20,7 +20,7 @@ import (
 	"io"
 	"testing"
 
-	tsMD5 "github.com/elizabevil/tongsuo-go-sdk/crypto/md5"
+	tsMD5 "github.com/elizabevil/tongsuo-go-sdk/v2/crypto/md5"
 )
 
 func TestMD5(t *testing.T) {

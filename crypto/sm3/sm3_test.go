@@ -15,7 +15,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/elizabevil/tongsuo-go-sdk/crypto/sm3"
+	"github.com/elizabevil/tongsuo-go-sdk/v2/crypto/sm3"
 )
 
 func TestSM3(t *testing.T) {

@@ -11,7 +11,7 @@ import (
 	"fmt"
 	"log"
 
-	"github.com/elizabevil/tongsuo-go-sdk/crypto/sm3"
+	"github.com/elizabevil/tongsuo-go-sdk/v2/crypto/sm3"
 )
 
 func main() {

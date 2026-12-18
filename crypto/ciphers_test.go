@@ -20,7 +20,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/elizabevil/tongsuo-go-sdk/crypto"
+	"github.com/elizabevil/tongsuo-go-sdk/v2/crypto"
 )
 
 func expectError(t *testing.T, err error, msg string) {

@@ -5,7 +5,7 @@ import (
 	"crypto/rand"
 	"testing"
 
-	tssm4 "github.com/elizabevil/tongsuo-go-sdk/crypto/sm4"
+	tssm4 "github.com/elizabevil/tongsuo-go-sdk/v2/crypto/sm4"
 )
 
 func benchSM4Block(b *testing.B, key []byte) cipher.Block {

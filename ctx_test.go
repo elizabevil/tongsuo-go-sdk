@@ -18,7 +18,7 @@ import (
 	"testing"
 	"time"
 
-	ts "github.com/elizabevil/tongsuo-go-sdk"
+	ts "github.com/elizabevil/tongsuo-go-sdk/v2"
 )
 
 func TestCtxTimeoutOption(t *testing.T) {

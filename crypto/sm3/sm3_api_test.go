@@ -6,7 +6,7 @@ import (
 	"hash"
 	"testing"
 
-	"github.com/elizabevil/tongsuo-go-sdk/crypto/sm3"
+	"github.com/elizabevil/tongsuo-go-sdk/v2/crypto/sm3"
 )
 
 func TestEmptyAndStreaming(t *testing.T) {

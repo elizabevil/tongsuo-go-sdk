@@ -11,8 +11,8 @@ import (
 	"encoding/hex"
 	"fmt"
 
-	"github.com/elizabevil/tongsuo-go-sdk/crypto"
-	"github.com/elizabevil/tongsuo-go-sdk/crypto/sm2"
+	"github.com/elizabevil/tongsuo-go-sdk/v2/crypto"
+	"github.com/elizabevil/tongsuo-go-sdk/v2/crypto/sm2"
 )
 
 var sm2Key1 = []byte(`-----BEGIN PRIVATE KEY-----

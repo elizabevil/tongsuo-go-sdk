@@ -13,7 +13,7 @@ import (
 	"net/http"
 	"os"
 
-	ts "github.com/elizabevil/tongsuo-go-sdk"
+	ts "github.com/elizabevil/tongsuo-go-sdk/v2"
 
 	"tongsuo-go/internal/pki"
 	"tongsuo-go/internal/tlcp"

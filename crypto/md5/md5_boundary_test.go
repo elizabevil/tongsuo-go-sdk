@@ -5,7 +5,7 @@ import (
 	stdmd5 "crypto/md5"
 	"testing"
 
-	tsmd5 "github.com/elizabevil/tongsuo-go-sdk/crypto/md5"
+	tsmd5 "github.com/elizabevil/tongsuo-go-sdk/v2/crypto/md5"
 )
 
 func TestEmptyAndReuse(t *testing.T) {

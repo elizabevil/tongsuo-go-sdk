@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/elizabevil/tongsuo-go-sdk/crypto"
-	"github.com/elizabevil/tongsuo-go-sdk/internal/future"
+	"github.com/elizabevil/tongsuo-go-sdk/v2/crypto"
+	"github.com/elizabevil/tongsuo-go-sdk/v2/internal/future"
 )
 
 const (

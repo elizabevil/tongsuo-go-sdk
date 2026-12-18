@@ -24,10 +24,10 @@ import (
 	"testing"
 	"time"
 
-	ts "github.com/elizabevil/tongsuo-go-sdk"
-	"github.com/elizabevil/tongsuo-go-sdk/crypto"
-	"github.com/elizabevil/tongsuo-go-sdk/internal/errgroup"
-	"github.com/elizabevil/tongsuo-go-sdk/internal/future"
+	ts "github.com/elizabevil/tongsuo-go-sdk/v2"
+	"github.com/elizabevil/tongsuo-go-sdk/v2/crypto"
+	"github.com/elizabevil/tongsuo-go-sdk/v2/internal/errgroup"
+	"github.com/elizabevil/tongsuo-go-sdk/v2/internal/future"
 )
 
 const (

@@ -10,7 +10,7 @@ package main
 import (
 	"fmt"
 
-	"github.com/elizabevil/tongsuo-go-sdk/crypto"
+	"github.com/elizabevil/tongsuo-go-sdk/v2/crypto"
 )
 
 func main() {

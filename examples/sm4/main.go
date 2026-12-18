@@ -14,7 +14,7 @@ import (
 	"fmt"
 	"log"
 
-	"github.com/elizabevil/tongsuo-go-sdk/crypto/sm4"
+	"github.com/elizabevil/tongsuo-go-sdk/v2/crypto/sm4"
 )
 
 func sm4CBCEncrypt() {

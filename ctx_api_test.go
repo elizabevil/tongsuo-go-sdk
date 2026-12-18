@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/elizabevil/tongsuo-go-sdk/crypto"
+	"github.com/elizabevil/tongsuo-go-sdk/v2/crypto"
 )
 
 func mustRootNoError(t *testing.T, err error) {

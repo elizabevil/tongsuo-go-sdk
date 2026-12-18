@@ -20,7 +20,7 @@ import (
 	"io"
 	"testing"
 
-	tsSHA1 "github.com/elizabevil/tongsuo-go-sdk/crypto/sha1"
+	tsSHA1 "github.com/elizabevil/tongsuo-go-sdk/v2/crypto/sha1"
 )
 
 func TestSHA1(t *testing.T) {

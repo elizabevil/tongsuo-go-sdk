@@ -4,8 +4,8 @@ import (
 	"crypto/rand"
 	"testing"
 
-	"github.com/elizabevil/tongsuo-go-sdk/crypto"
-	"github.com/elizabevil/tongsuo-go-sdk/crypto/sm2"
+	"github.com/elizabevil/tongsuo-go-sdk/v2/crypto"
+	"github.com/elizabevil/tongsuo-go-sdk/v2/crypto/sm2"
 )
 
 func benchSM2Key(b *testing.B) crypto.PrivateKey {

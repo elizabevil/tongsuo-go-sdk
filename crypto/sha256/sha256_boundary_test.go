@@ -5,7 +5,7 @@ import (
 	stdsha256 "crypto/sha256"
 	"testing"
 
-	tssha256 "github.com/elizabevil/tongsuo-go-sdk/crypto/sha256"
+	tssha256 "github.com/elizabevil/tongsuo-go-sdk/v2/crypto/sha256"
 )
 
 func TestEmptyAndReuse(t *testing.T) {

@@ -15,7 +15,7 @@ import (
 	"math/big"
 	"unsafe"
 
-	"github.com/elizabevil/tongsuo-go-sdk/crypto"
+	"github.com/elizabevil/tongsuo-go-sdk/v2/crypto"
 )
 
 // VerifyASN1 verifies ASN.1 encoded signature. Returns nil on success.

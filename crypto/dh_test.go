@@ -18,7 +18,7 @@ import (
 	"bytes"
 	"testing"
 
-	"github.com/elizabevil/tongsuo-go-sdk/crypto"
+	"github.com/elizabevil/tongsuo-go-sdk/v2/crypto"
 )
 
 func TestECDH(t *testing.T) {

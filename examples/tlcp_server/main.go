@@ -17,8 +17,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	ts "github.com/elizabevil/tongsuo-go-sdk"
-	"github.com/elizabevil/tongsuo-go-sdk/crypto"
+	ts "github.com/elizabevil/tongsuo-go-sdk/v2"
+	"github.com/elizabevil/tongsuo-go-sdk/v2/crypto"
 )
 
 var (
