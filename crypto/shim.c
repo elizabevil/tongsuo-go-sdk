@@ -508,6 +508,7 @@ EVP_PKEY *X_PEM_read_bio_PrivateKey_e(BIO *bio, EVP_PKEY **a,
 
 	if (err != NULL && errlen > 0)
 		err[0] = '\0';
+	ERR_clear_error();
 	k = PEM_read_bio_PrivateKey(bio, a, cb, u);
 	if (k == NULL)
 		X_format_errors(err, errlen);
@@ -520,6 +521,7 @@ int X_EVP_PKEY_keygen_e(EVP_PKEY_CTX *ctx, EVP_PKEY **ppkey,
 
 	if (err != NULL && errlen > 0)
 		err[0] = '\0';
+	ERR_clear_error();
 	r = EVP_PKEY_keygen(ctx, ppkey);
 	if (r != 1)
 		X_format_errors(err, errlen);
@@ -532,6 +534,7 @@ int X_X509_sign_e(X509 *x, EVP_PKEY *pkey, const EVP_MD *md,
 
 	if (err != NULL && errlen > 0)
 		err[0] = '\0';
+	ERR_clear_error();
 	r = X509_sign(x, pkey, md);
 	if (r <= 0)
 		X_format_errors(err, errlen);
@@ -544,13 +547,22 @@ X509 *X_PEM_read_bio_X509_e(BIO *bio, X509 **x, pem_password_cb *cb, void *u,
 
 	if (err != NULL && errlen > 0)
 		err[0] = '\0';
+	ERR_clear_error();
 	c = PEM_read_bio_X509(bio, x, cb, u);
 	if (c == NULL)
 		X_format_errors(err, errlen);
 	return c;
 }
 
-#define X_ERR_INIT(err, errlen) do { if ((err) != NULL && (errlen) > 0) (err)[0] = '\0'; } while (0)
+/* The OpenSSL error queue is per OS thread, and cgo threads are shared by
+ * goroutines, so leftovers from earlier calls on the same thread are cleared
+ * before each wrapped call. */
+#define X_ERR_INIT(err, errlen) do { \
+	if ((err) != NULL && (errlen) > 0) { \
+		(err)[0] = '\0'; \
+		ERR_clear_error(); \
+	} \
+} while (0)
 #define X_ERR_ON(cond, err, errlen) do { if (cond) X_format_errors((err), (errlen)); } while (0)
 
 int X_EVP_EncryptInit_ex_e(EVP_CIPHER_CTX *ctx, const EVP_CIPHER *cipher,
