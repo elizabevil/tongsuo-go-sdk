@@ -34,7 +34,7 @@ const (
 // waitResult receives one value from ch and fails the test when none arrives
 // within waitTimeout. ch must be buffered so its producer can exit after the
 // test gives up.
-func waitResult[T any](t *testing.T, ch <-chan T, timeoutMsg string) T {
+func waitResult[T any](t testing.TB, ch <-chan T, timeoutMsg string) T {
 	t.Helper()
 
 	select {
@@ -70,7 +70,7 @@ func newIdleConn() *Conn {
 }
 
 // newTestKeyAndCert returns a self-signed P-256 certificate and its key.
-func newTestKeyAndCert(t *testing.T) (crypto.PrivateKey, *crypto.Certificate) {
+func newTestKeyAndCert(t testing.TB) (crypto.PrivateKey, *crypto.Certificate) {
 	t.Helper()
 
 	key, err := crypto.GenerateECKey(crypto.Prime256v1)
@@ -95,7 +95,7 @@ func newTestKeyAndCert(t *testing.T) (crypto.PrivateKey, *crypto.Certificate) {
 
 // newTestServerCtx returns a server context that presents the given key and
 // certificate.
-func newTestServerCtx(t *testing.T, key crypto.PrivateKey, cert *crypto.Certificate) *Ctx {
+func newTestServerCtx(t testing.TB, key crypto.PrivateKey, cert *crypto.Certificate) *Ctx {
 	t.Helper()
 
 	ctx, err := NewCtx()
@@ -112,7 +112,7 @@ func newTestServerCtx(t *testing.T, key crypto.PrivateKey, cert *crypto.Certific
 }
 
 // newTestClientCtx returns a client context that does not verify the peer.
-func newTestClientCtx(t *testing.T) *Ctx {
+func newTestClientCtx(t testing.TB) *Ctx {
 	t.Helper()
 
 	ctx, err := NewCtx()
@@ -124,7 +124,7 @@ func newTestClientCtx(t *testing.T) *Ctx {
 }
 
 // newTestTCPConns returns a connected pair of TCP connections.
-func newTestTCPConns(t *testing.T) (rawClient, rawServer net.Conn) {
+func newTestTCPConns(t testing.TB) (rawClient, rawServer net.Conn) {
 	t.Helper()
 
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
