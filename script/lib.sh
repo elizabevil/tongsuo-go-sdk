@@ -104,9 +104,39 @@ fork_dir() {
     printf '%s' "$ROOT"
 }
 
+# check_go_fix <dir> <name>：go fix -diff 无待替换输出
+check_go_fix() {
+    local mod="$1" name="$2" fix_out
+
+    # go fix -diff 打印待替换的 diff；Go 1.26 在存在 diff 时退出码仍为 0，按输出判断
+    if ! fix_out="$(go -C "$mod" fix -diff ./... 2>&1)" && [ -z "$fix_out" ]; then
+        echo "  ✗ go fix 执行失败: $name" >&2
+        return 1
+    fi
+    if [ -n "$fix_out" ]; then
+        echo "  ✗ go fix 未通过（有待替换的旧写法或类型错误）: $name" >&2
+        printf '%s\n' "$fix_out" >&2
+        return 1
+    fi
+    echo "  ✅ go fix"
+}
+
+# lint_go_module <dir> <name>：golangci-lint 检查一个 Go 模块（需已安装）
+lint_go_module() {
+    local mod="$1" name="$2"
+
+    command -v golangci-lint >/dev/null || {
+        echo "缺少 golangci-lint：无法检查 $name" >&2
+        return 2
+    }
+    echo "== lint $name =="
+    (cd "$mod" && golangci-lint run --config "$ROOT/.golangci.yml" ./...)
+    echo "  ✅ golangci-lint"
+}
+
 # check_go_module <dir> <name>：gofmt + go fix + vet + build 一个 Go 模块
 check_go_module() {
-    local mod="$1" name="$2" dirs_out unformatted fix_out
+    local mod="$1" name="$2" dirs_out unformatted
     local dirs=()
 
     echo "== $name =="
@@ -124,13 +154,7 @@ check_go_module() {
     fi
     echo "  ✅ gofmt"
 
-    # go fix -diff 有待替换写法（或类型错误）时退出码非 0
-    if ! fix_out="$(go -C "$mod" fix -diff ./... 2>&1)"; then
-        echo "  ✗ go fix 未通过（有待替换的旧写法或类型错误）: $name" >&2
-        printf '%s\n' "$fix_out" >&2
-        return 1
-    fi
-    echo "  ✅ go fix"
+    check_go_fix "$mod" "$name"
 
     go -C "$mod" vet ./...
     echo "  ✅ go vet"

@@ -1,6 +1,26 @@
-# Go 相关配方：静态检查、测试、案例编译与互通
+# Go 相关配方：检查、lint、测试、覆盖率、基准、fuzz、案例编译与互通
 
 mod examples '../examples'
+
+# 代码静态检查（gofmt + go fix + vet + build，不跑测试）：just check 8.5 musl static amd64
+check version libc="musl" link="static" arch="amd64": (examples::check version libc link arch)
+    #!/usr/bin/env bash
+    set -euo pipefail
+    source script/lib.sh
+    sdk_env {{version}} {{libc}} {{link}} {{arch}}
+    require_prefix
+    check_go_module "$(fork_dir)" "."
+    echo "✔ {{version}} {{libc}} {{link}} {{arch}} Go 自带检查通过"
+
+# golangci-lint（先跑 check，两个模块）：just lint 8.5 musl static amd64
+lint version libc="musl" link="static" arch="amd64": (check version libc link arch)
+    #!/usr/bin/env bash
+    set -euo pipefail
+    source script/lib.sh
+    sdk_env {{version}} {{libc}} {{link}} {{arch}}
+    require_prefix
+    lint_go_module "$(fork_dir)" "root"
+    lint_go_module "$(sdk_dir)" "examples/tongsuo-go"
 
 # 全量测试（先跑 check）：示例模块与仓库根的 go test：just test 8.5 musl static amd64
 test version libc="musl" link="static" arch="amd64": (check version libc link arch) (examples::test version libc link arch)
@@ -12,15 +32,51 @@ test version libc="musl" link="static" arch="amd64": (check version libc link ar
     cd "$(fork_dir)"
     go test ./...
 
-# 代码静态检查（gofmt + go fix + vet + build，不跑测试）：just check 8.5 musl static amd64
-check version libc="musl" link="static" arch="amd64": (examples::check version libc link arch)
+# 带 race 检测的测试（两个模块；只支持 glibc dynamic）：just race 8.5 glibc dynamic amd64
+race version libc="glibc" link="dynamic" arch="amd64": (check version libc link arch)
     #!/usr/bin/env bash
     set -euo pipefail
     source script/lib.sh
     sdk_env {{version}} {{libc}} {{link}} {{arch}}
     require_prefix
-    check_go_module "$(fork_dir)" "."
-    echo "✔ {{version}} {{libc}} {{link}} {{arch}} Go 自带检查通过"
+    if [ "{{libc}}" != glibc ] || [ "{{link}}" != dynamic ]; then
+        echo "race 需要 glibc dynamic（当前 {{libc}} {{link}}）" >&2
+        exit 2
+    fi
+    go -C "$(fork_dir)" test -race ./...
+    go -C "$(sdk_dir)" test -race ./...
+
+# 覆盖率：根模块输出 profile 与总计，示例模块输出包覆盖率：just cover 8.5 musl static amd64
+cover version libc="musl" link="static" arch="amd64":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    source script/lib.sh
+    sdk_env {{version}} {{libc}} {{link}} {{arch}}
+    require_prefix
+    mkdir -p "$ROOT/build/$VDIR"
+    profile="$ROOT/build/$VDIR/coverage.out"
+    go -C "$(fork_dir)" test -coverprofile="$profile" ./...
+    go tool cover -func="$profile" | tail -1
+    go -C "$(sdk_dir)" test -cover ./...
+
+# 运行基准测试（含 -benchmem）：just bench 8.5 musl static amd64
+bench version libc="musl" link="static" arch="amd64":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    source script/lib.sh
+    sdk_env {{version}} {{libc}} {{link}} {{arch}}
+    require_prefix
+    cd "$(fork_dir)"
+    go test -run '^$' -bench . -benchmem ./...
+
+# 短时 fuzz smoke（每个目标默认 10s）：just fuzz 8.5 musl static amd64 10s
+fuzz version libc="musl" link="static" arch="amd64" fuzztime="10s":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    source script/lib.sh
+    sdk_env {{version}} {{libc}} {{link}} {{arch}}
+    require_prefix
+    bash script/fuzz-smoke.sh "{{fuzztime}}"
 
 # 编译全部案例到 build/<vdir>/bin-<arch>-<libc>，并打印脱离 just 的等价命令
 examples-build version libc="musl" link="static" arch="amd64":
