@@ -108,7 +108,11 @@ func (s *SM3) checkSum() [MDSize]byte {
 func Sum(data []byte) [MDSize]byte {
 	var result [MDSize]byte
 
-	C.X_EVP_Digest(unsafe.Pointer(&data[0]), C.size_t(len(data)), (*C.uchar)(unsafe.Pointer(&result[0])), nil,
+	var ptr unsafe.Pointer
+	if len(data) > 0 {
+		ptr = unsafe.Pointer(&data[0])
+	}
+	C.X_EVP_Digest(ptr, C.size_t(len(data)), (*C.uchar)(unsafe.Pointer(&result[0])), nil,
 		C.EVP_sm3(), nil)
 
 	return result

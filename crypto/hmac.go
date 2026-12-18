@@ -45,8 +45,17 @@ func NewHMACWithEngine(key []byte, digest DigestAlgo, e *Engine) (*HMAC, error) 
 	if e != nil {
 		cEngine = e.Engine()
 	}
+	var keyPtr unsafe.Pointer
+	if len(key) > 0 {
+		keyPtr = unsafe.Pointer(&key[0])
+	} else {
+		// Pass a non-nil pointer with length zero so OpenSSL treats this as an
+		// empty HMAC key instead of reusing a previous key.
+		var emptyKey byte
+		keyPtr = unsafe.Pointer(&emptyKey)
+	}
 	var eb ErrBuf
-	if rc := C.X_HMAC_Init_ex_e(hmac.ctx, unsafe.Pointer(&key[0]), C.int(len(key)), md, cEngine,
+	if rc := C.X_HMAC_Init_ex_e(hmac.ctx, keyPtr, C.int(len(key)), md, cEngine,
 		(*C.char)(eb.Ptr()), C.size_t(eb.Len())); rc != 1 {
 		C.X_HMAC_CTX_free(hmac.ctx)
 		return nil, fmt.Errorf("failed to init HMAC_CTX: %w", eb.Err())
@@ -57,7 +66,10 @@ func NewHMACWithEngine(key []byte, digest DigestAlgo, e *Engine) (*HMAC, error) 
 }
 
 func (h *HMAC) Close() {
-	C.X_HMAC_CTX_free(h.ctx)
+	if h.ctx != nil {
+		C.X_HMAC_CTX_free(h.ctx)
+		h.ctx = nil
+	}
 }
 
 func (h *HMAC) Write(data []byte) (int, error) {

@@ -291,9 +291,13 @@ func (key *pKey) Encrypt(data []byte) ([]byte, error) {
 		return nil, eb.Err()
 	}
 
+	var dataPtr unsafe.Pointer
+	if len(data) > 0 {
+		dataPtr = unsafe.Pointer(&data[0])
+	}
 	var enclen C.size_t
 	if C.X_EVP_PKEY_encrypt_e(ctx, nil, &enclen,
-		(*C.uchar)(unsafe.Pointer(&data[0])), C.size_t(len(data)),
+		(*C.uchar)(dataPtr), C.size_t(len(data)),
 		(*C.char)(eb.Ptr()), C.size_t(eb.Len())) != 1 {
 		return nil, eb.Err()
 	}
@@ -301,7 +305,7 @@ func (key *pKey) Encrypt(data []byte) ([]byte, error) {
 	enc := make([]byte, enclen)
 
 	if C.X_EVP_PKEY_encrypt_e(ctx, (*C.uchar)(unsafe.Pointer(&enc[0])), &enclen,
-		(*C.uchar)(unsafe.Pointer(&data[0])), C.size_t(len(data)),
+		(*C.uchar)(dataPtr), C.size_t(len(data)),
 		(*C.char)(eb.Ptr()), C.size_t(eb.Len())) != 1 {
 		return nil, eb.Err()
 	}
@@ -321,9 +325,13 @@ func (key *pKey) Decrypt(data []byte) ([]byte, error) {
 		return nil, eb.Err()
 	}
 
+	var dataPtr unsafe.Pointer
+	if len(data) > 0 {
+		dataPtr = unsafe.Pointer(&data[0])
+	}
 	var declen C.size_t
 	if C.X_EVP_PKEY_decrypt_e(ctx, nil, &declen,
-		(*C.uchar)(unsafe.Pointer(&data[0])), C.size_t(len(data)),
+		(*C.uchar)(dataPtr), C.size_t(len(data)),
 		(*C.char)(eb.Ptr()), C.size_t(eb.Len())) != 1 {
 		return nil, eb.Err()
 	}
@@ -331,7 +339,7 @@ func (key *pKey) Decrypt(data []byte) ([]byte, error) {
 	dec := make([]byte, declen)
 
 	if C.X_EVP_PKEY_decrypt_e(ctx, (*C.uchar)(unsafe.Pointer(&dec[0])), &declen,
-		(*C.uchar)(unsafe.Pointer(&data[0])), C.size_t(len(data)),
+		(*C.uchar)(dataPtr), C.size_t(len(data)),
 		(*C.char)(eb.Ptr()), C.size_t(eb.Len())) != 1 {
 		return nil, eb.Err()
 	}
