@@ -1,8 +1,8 @@
-## Unreleased
+## Version 2.0.0 (2026-12-17)
 
-Planned as v1.1.0.
-
-- Module path is now `github.com/elizabevil/tongsuo-go-sdk`.
+- Module path is now `github.com/elizabevil/tongsuo-go-sdk/v2` (the `/v2` suffix is
+  required by Go modules for the new major version).
+- Requires Go 1.26.0 or newer.
 - Requires Tongsuo 8.4 or newer (OpenSSL 3.x); Tongsuo 8.3 is no longer supported.
 - OpenSSL errors are captured inside the cgo call that failed, so error messages are
   no longer empty under concurrency.

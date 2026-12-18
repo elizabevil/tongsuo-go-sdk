@@ -8,7 +8,7 @@ go-sdk 曾是嵌套在 Tongsuo-Build 里的独立仓库（`sdk/tongsuo-go-sdk`�
 `.gitignore` 忽略），模块路径还是上游的 `github.com/tongsuo-project/tongsuo-go-sdk`，
 没有对外版本。现在工作区根目录就是 go-sdk 仓库（origin
 `git@github.com:elizabevil/tongsuo-go-sdk.git`），模块路径为
-`github.com/elizabevil/tongsuo-go-sdk`，可以作为 Go 依赖被外部项目引用；工作区
+`github.com/elizabevil/tongsuo-go-sdk/v2`，可以作为 Go 依赖被外部项目引用；工作区
 其余文件定为测试与验证代码。提案与实施记录见
 [ARC-003](../archive/ARC-003-tongsuo-go-sdk-repo-layout-proposal.md)。
 
@@ -16,7 +16,7 @@ go-sdk 曾是嵌套在 Tongsuo-Build 里的独立仓库（`sdk/tongsuo-go-sdk`�
 
 ```text
 Tongsuo-Build/                      go-sdk 仓库根
-├── go.mod                          module github.com/elizabevil/tongsuo-go-sdk（go 1.26.0）
+├── go.mod                          module github.com/elizabevil/tongsuo-go-sdk/v2（go 1.26.0）
 ├── conn.go ctx.go net.go ssl.go pem.go http.go tickets.go init.go build.go build_static.go
 ├── shim.c shim.h sni.c
 ├── *_test.go
@@ -39,7 +39,7 @@ Tongsuo-Build/                      go-sdk 仓库根
 
 ## 模块与依赖
 
-- 模块路径 `github.com/elizabevil/tongsuo-go-sdk`，`go` 指令 1.26.0。
+- 模块路径 `github.com/elizabevil/tongsuo-go-sdk/v2`，`go` 指令 1.26.0。
 - 依赖 Tongsuo 8.4+（OpenSSL 3.x），消费方需要把 `CGO_CFLAGS` 与 `CGO_LDFLAGS`
   指向 Tongsuo 前缀。
 - `examples/tongsuo-go` 是嵌套 module，用 `replace` 指向仓库根，不进发布的
@@ -75,8 +75,8 @@ SDK 自带示例编译到 `build/<vdir>/examples-<arch>-<libc>`。
 `.github/workflows/main.yml` 是发布门禁：Tongsuo 8.4-stable/8.5.0、golangci-lint v2
 （配置在仓库根的 `.golangci.yml`）、Linux `-race`、两个 Go 模块的测试与 `go fix`、
 示例冒烟与短时 fuzz、musl 静态 amd64/arm64、glibc arm64（qemu）以及五个方向的
-互操作检查。门禁全绿后打新 tag（计划 `v1.1.0`）；远端旧的 `v1.0.0` 指向模块路径
-仍是上游名字的提交，待删除。
+互操作检查。门禁全绿后发布 tag `v2.0.0`（模块路径 `/v2`）；旧的 `v1.0.0` 保留在
+旧模块路径的提交上，v2 消费方需要使用 `/v2` 模块路径。
 
 ## 取舍
 
@@ -88,6 +88,6 @@ SDK 自带示例编译到 `build/<vdir>/examples-<arch>-<libc>`。
 
 ## 已知差异
 
-- 远端 `v1.0.0` 是否删除、`v1.1.0` 何时打 tag 未定。
+- 远端保留旧的 `v1.0.0`；`v2.0.0` 使用 `/v2` 模块路径。
 - CI 新增的跨架构（musl/arm64、glibc arm64）与 interop 任务尚未在 GitHub 上实际
   运行验证。

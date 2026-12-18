@@ -34,8 +34,11 @@ make install
 Then install tongsuo-go-sdk:
 
 ```bash
-go get github.com/elizabevil/tongsuo-go-sdk
+go get github.com/elizabevil/tongsuo-go-sdk/v2@v2.0.0
 ```
+
+The v2 module path ends with `/v2`; the root package is imported as
+`github.com/elizabevil/tongsuo-go-sdk/v2`.
 
 ### Run examples
 
@@ -91,7 +94,7 @@ or `./crypto` (loaders).
 
 ## Repository layout
 
-The repository root is the Go module `github.com/elizabevil/tongsuo-go-sdk`.
+The repository root is the Go module `github.com/elizabevil/tongsuo-go-sdk/v2`.
 The rest of the tree is test and verification code:
 
 - `examples/` holds runnable examples, including the nested demo module
