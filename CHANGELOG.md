@@ -6,8 +6,19 @@ Planned as v1.1.0.
 - Requires Tongsuo 8.4 or newer (OpenSSL 3.x); Tongsuo 8.3 is no longer supported.
 - OpenSSL errors are captured inside the cgo call that failed, so error messages are
   no longer empty under concurrency.
+- The OpenSSL error queue is cleared before each wrapper call, so stale errors from
+  another goroutine are not attached to a later failure.
 - Reads no longer deadlock with Close when the peer closes the connection.
 - `utils` moved to `internal/future` and `internal/errgroup`.
+- `HMAC.Close` is safe to call more than once, and empty input is handled by the
+  MD5/SM3 one-shot helpers, SM2 encrypt/decrypt, and zero-length HMAC keys.
+- Tests cover the connection metadata API, error paths, concurrent connections and
+  session export, boundary inputs, the examples module, benchmarks, and fuzz targets.
+- CI runs `-race`, tests both Go modules, builds with Tongsuo 8.4/8.5 on
+  glibc/musl and amd64/arm64, checks `go fix`, and runs the interop checks.
+- `just lint`, `just race`, `just cover`, `just fuzz`, and `just bench` mirror the
+  CI entry points; the lint configuration defers exported comments and
+  complexity limits for tests and runnable examples.
 
 ## Version 1.0.0 (2025-01-07)
 

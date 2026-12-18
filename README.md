@@ -69,6 +69,26 @@ TONGSUO_HOME=/opt/tongsuo
 DYLD_LIBRARY_PATH=${TONGSUO_HOME}/lib CGO_CFLAGS="-I${TONGSUO_HOME}/include -Wno-deprecated-declarations" CGO_LDFLAGS="-L${TONGSUO_HOME}/lib" go test ./...
 ```
 
+The repository recipes build a Tongsuo prefix; `check` covers gofmt, `go fix`, vet
+and build for both Go modules, and `lint` adds golangci-lint. The test, race,
+coverage, benchmark, fuzz and smoke entry points are:
+
+```bash
+just check 8.5 musl static amd64
+just lint 8.5 musl static amd64
+just test 8.5 musl static amd64
+just race 8.5 glibc dynamic amd64
+just cover 8.5 musl static amd64
+just bench 8.5 musl static amd64
+just fuzz 8.5 musl static amd64 10s
+```
+
+CI runs the same tools directly on Linux and macOS. The fuzz smoke script,
+`script/fuzz-smoke.sh`, runs `FuzzSplitPEM`, `FuzzSetSession`,
+`FuzzLoadCertificateFromPEM`, and `FuzzLoadPrivateKeyFromPEM`; individual targets
+can be run with `go test -run '^$' -fuzz=<name> -fuzztime=10s .` (root package)
+or `./crypto` (loaders).
+
 ## Repository layout
 
 The repository root is the Go module `github.com/elizabevil/tongsuo-go-sdk`.

@@ -28,7 +28,7 @@ Tongsuo-Build/                      go-sdk 仓库根
 ├── examples/justfile               示例模块的 check / test
 ├── examples/smoke.sh               SDK 自带示例的冒烟运行
 ├── test/                           SDK 的证书夹具（ntls_test.go 与 tlcp 示例默认引用）
-├── .github/workflows/main.yml      CI（Tongsuo 8.5.0、golangci-lint v2）
+├── .github/workflows/main.yml      CI（Tongsuo 8.4/8.5、golangci-lint v2、-race、跨架构、interop）
 ├── .golangci.yml                   v2 配置
 ├── README.md CHANGELOG.md LICENSE AUTHORS
 ├── justfile                        测试与验证入口
@@ -50,16 +50,21 @@ Tongsuo-Build/                      go-sdk 仓库根
 
 命名是「主体-动作」平铺：`tongsuo-fetch`、`tongsuo-build`、`tongsuo-verify`、
 `curl-build`、`certs-generate`、`certs-generate-go`、`examples-build`、`examples-demo`、
-`examples-interop`、`check`、`test`、`all`、`matrix`、`clean`、`doctor`；示例模块
+`examples-interop`、`check`、`lint`、`test`、`race`、`cover`、`bench`、`fuzz`、`all`、
+`matrix`、`clean`、`doctor`；示例模块
 另有 `examples/justfile`，是 just 的 mod，提供 `just examples build`、
 `just examples check` 与 `just examples test`；`build` 把仓库根 module 的十个
 SDK 自带示例编译到 `build/<vdir>/examples-<arch>-<libc>`。
 
 参数统一为 `version libc link arch`：`libc` 取 `musl`/`glibc`，`link` 取
 `static`/`dynamic`，musl 只支持 static；`sdk_env` 校验三个维度并给出明确报错。
-静态检查只有 `check` 一个入口（两个模块的 gofmt、go fix、vet、build），`test` 依赖 `check`
-再跑两个模块的 `go test`；`examples test` 先 `examples build`，再用 `EXAMPLES_DIR`
-让 `examples/smoke.sh` 直接运行 build 产出的那十个示例二进制。
+静态检查只有 `check` 一个入口（两个模块的 gofmt、go fix、vet、build），`lint` 依赖
+`check` 再跑两个模块的 golangci-lint；`test` 依赖 `check` 再跑两个模块的 `go test`；
+`race` 跑两个模块的 `-race`，`cover` 输出根模块 total 与示例模块包覆盖率，`bench`
+跑仓库根的基准测试（`-benchmem`），`fuzz` 调 `script/fuzz-smoke.sh` 跑短时模糊测试；
+`examples test` 先 `examples build`，再用 `EXAMPLES_DIR` 让 `examples/smoke.sh` 直接
+运行 build 产出的那十个示例二进制。测试覆盖连接层公共 API、错误路径、并发连接/会话
+导出、资源回收、边界输入、示例模块、基准与模糊测试。
 
 产物目录是「工具-架构-libc」：`tongsuo-<arch>-<libc>`（glibc static 带 `-static`）、
 `curl-<arch>-<libc>`、`bin-<arch>-<libc>`；`sdk_env` 导出 `LIBC_TAG`。
@@ -67,9 +72,11 @@ SDK 自带示例编译到 `build/<vdir>/examples-<arch>-<libc>`。
 
 ## 对外版本与门禁
 
-`.github/workflows/main.yml` 是发布门禁：Tongsuo 8.5.0、golangci-lint v2，配置在
-仓库根的 `.golangci.yml`。门禁全绿后打新 tag（计划 `v1.1.0`）；远端旧的 `v1.0.0`
-指向模块路径仍是上游名字的提交，待删除。
+`.github/workflows/main.yml` 是发布门禁：Tongsuo 8.4-stable/8.5.0、golangci-lint v2
+（配置在仓库根的 `.golangci.yml`）、Linux `-race`、两个 Go 模块的测试与 `go fix`、
+示例冒烟与短时 fuzz、musl 静态 amd64/arm64、glibc arm64（qemu）以及五个方向的
+互操作检查。门禁全绿后打新 tag（计划 `v1.1.0`）；远端旧的 `v1.0.0` 指向模块路径
+仍是上游名字的提交，待删除。
 
 ## 取舍
 
@@ -82,3 +89,5 @@ SDK 自带示例编译到 `build/<vdir>/examples-<arch>-<libc>`。
 ## 已知差异
 
 - 远端 `v1.0.0` 是否删除、`v1.1.0` 何时打 tag 未定。
+- CI 新增的跨架构（musl/arm64、glibc arm64）与 interop 任务尚未在 GitHub 上实际
+  运行验证。
