@@ -3,7 +3,9 @@
 - Module path is now `github.com/elizabevil/tongsuo-go-sdk/v2` (the `/v2` suffix is
   required by Go modules for the new major version).
 - Requires Go 1.26.0 or newer.
-- Requires Tongsuo 8.4 or newer (OpenSSL 3.x); Tongsuo 8.3 is no longer supported.
+- Targets Tongsuo 8.4 and 8.5 (OpenSSL 3.x); Tongsuo 8.3 can no longer build the SDK.
+  Protocol interop with 8.3-built peers is retained; an 8.3-built curl was verified
+  against an 8.5.0 SDK server over both TLCP and standard TLS.
 - OpenSSL errors are captured inside the cgo call that failed, so error messages are
   no longer empty under concurrency.
 - The OpenSSL error queue is cleared before each wrapper call, so stale errors from

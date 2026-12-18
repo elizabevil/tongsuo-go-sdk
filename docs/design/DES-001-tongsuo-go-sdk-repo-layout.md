@@ -40,8 +40,9 @@ Tongsuo-Build/                      go-sdk 仓库根
 ## 模块与依赖
 
 - 模块路径 `github.com/elizabevil/tongsuo-go-sdk/v2`，`go` 指令 1.26.0。
-- 依赖 Tongsuo 8.4+（OpenSSL 3.x），消费方需要把 `CGO_CFLAGS` 与 `CGO_LDFLAGS`
-  指向 Tongsuo 前缀。
+- 面向 Tongsuo 8.4 与 8.5（OpenSSL 3.x），消费方需要把 `CGO_CFLAGS` 与
+  `CGO_LDFLAGS` 指向 Tongsuo 前缀。8.3 无法编译本 SDK；协议层与 8.3 构建的对端
+  仍可互通（已用 8.3 版 curl 对 8.5.0 服务端验证 TLCP 与标准 TLS）。
 - `examples/tongsuo-go` 是嵌套 module，用 `replace` 指向仓库根，不进发布的
   module zip。
 - `crypto` 是公开子包；`utils` 已拆成 `internal/future` 与 `internal/errgroup`。

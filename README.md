@@ -16,7 +16,10 @@ golang applications.
 ## Installation
 
 tongsuo-go-sdk is based on Tongsuo, so we must install Tongsuo firstly.
-This fork requires Tongsuo 8.4 or newer (OpenSSL 3.x).
+This fork targets Tongsuo 8.4 and 8.5 (OpenSSL 3.x); both versions are covered by CI.
+Tongsuo 8.3 can no longer build the SDK. At the protocol layer, peers built with
+Tongsuo 8.3 (for example the 8.3-built curl) still interoperate with an SDK server
+built against Tongsuo 8.5.0 over TLCP and TLS.
 This module requires Go 1.26.0 or newer.
 Build and install Tongsuo from source code is as follows:
 
