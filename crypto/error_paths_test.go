@@ -203,16 +203,14 @@ func TestFailedCallDoesNotReusePreviousError(t *testing.T) {
 	requireTestErrorWithout(t, err, "DSO", "engine")
 }
 
-// TestConcurrentErrorTextIsolation checks that concurrent failing calls on
-// shared cgo threads report only their own OpenSSL error text.
-func TestConcurrentErrorTextIsolation(t *testing.T) {
-	key, _ := newErrorTestKeyAndCert(t)
+type concurrentErrorCase struct {
+	name string
+	want string
+	call func() error
+}
 
-	cases := []struct {
-		name string
-		want string
-		call func() error
-	}{
+func concurrentErrorCases(key PrivateKey) []concurrentErrorCase {
+	return []concurrentErrorCase{
 		{"cert PEM", "no start line", func() error {
 			_, err := LoadCertificateFromPEM([]byte(testBadPEM))
 			return err
@@ -233,8 +231,33 @@ func TestConcurrentErrorTextIsolation(t *testing.T) {
 			_, err := LoadPrivateKeyFromPEM([]byte(testBadPEM))
 			return err
 		}},
+		{"HMAC init", "HMAC_CTX", func() error {
+			_, err := NewHMAC([]byte("k"), DigestAlgo(9999))
+			return err
+		}},
+		{"cipher ctrl", "failed to set code", func() error {
+			cipher, err := GetCipherByName("AES-128-CBC")
+			if err != nil {
+				return err
+			}
+			ctx, err := NewEncryptionCipherCtx(cipher, nil, make([]byte, 16), make([]byte, 16))
+			if err != nil {
+				return err
+			}
+			return ctx.SetCtrl(0xffff, 0)
+		}},
+		{"GCM short key", "bad key size", func() error {
+			_, err := NewGCMEncryptionCipherCtx(128, nil, make([]byte, 3), make([]byte, 12))
+			return err
+		}},
 	}
+}
 
+// TestConcurrentErrorTextIsolation checks that concurrent failing calls on
+// shared cgo threads report only their own OpenSSL error text.
+func TestConcurrentErrorTextIsolation(t *testing.T) {
+	key, _ := newErrorTestKeyAndCert(t)
+	cases := concurrentErrorCases(key)
 	const workers = 32
 	type result struct {
 		name string
