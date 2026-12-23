@@ -73,6 +73,7 @@ tongsuo-build version libc="musl" link="static" arch="amd64": (tongsuo-fetch ver
     srccopy="$ROOT/build/$VDIR/src"
     if [ ! -d "$srccopy" ]; then
         echo "复制源码到 $srccopy（上游目录保持只读）"
+        mkdir -p "$(dirname "$srccopy")"
         cp -a "$ROOT/download/src/$VDIR" "$srccopy"
     fi
     cd "$srccopy"
@@ -140,6 +141,7 @@ curl-build version libc="musl" link="static" arch="amd64":
 
     src=download/src/curl
     if [ ! -d "$src/.git" ]; then
+        mkdir -p download/src
         git clone --quiet https://github.com/Tongsuo-Project/curl.git "$src"
     fi
     (
