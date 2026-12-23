@@ -10,6 +10,7 @@ import (
 )
 
 const testBadPEM = "-----BEGIN PRIVATE KEY-----\nAAAA\n-----END PRIVATE KEY-----\n"
+const testBadPublicKeyPEM = "-----BEGIN PUBLIC KEY-----\nAAAA\n-----END PUBLIC KEY-----\n"
 
 func requireTestError(t *testing.T, err error) {
 	t.Helper()
@@ -108,7 +109,7 @@ func TestErrorPathsKeyAndCertDetail(t *testing.T) {
 			return err
 		}, "routines"},
 		{"public key PEM", func() error {
-			_, err := LoadPublicKeyFromPEM([]byte(testBadPEM))
+			_, err := LoadPublicKeyFromPEM([]byte(testBadPublicKeyPEM))
 			return err
 		}, "routines"},
 		{"public key DER", func() error {
