@@ -28,12 +28,15 @@ func (fuzzConn) SetWriteDeadline(time.Time) error { return nil }
 func FuzzSplitPEM(f *testing.F) {
 	f.Add([]byte("prefix\n-----BEGIN A-----\nAAAA\n-----END A-----\n"))
 	f.Add([]byte(""))
+	f.Add([]byte("-----BEGIN-----\n----- END-----\n"))
 	if data, err := os.ReadFile("test/certs/sm2-cert.pem"); err == nil {
 		f.Add(data)
 	}
 	f.Fuzz(func(t *testing.T, data []byte) {
 		for _, block := range SplitPEM(data) {
-			if !bytes.Contains(block, []byte("-----BEGIN")) || !bytes.Contains(block, []byte("-----END")) {
+			// SplitPEM's regex allows spaces or hyphens between the dashes and
+			// BEGIN/END, so check the tokens rather than the exact dashes.
+			if !bytes.Contains(block, []byte("BEGIN")) || !bytes.Contains(block, []byte("END")) {
 				t.Fatalf("SplitPEM returned a malformed block: %q", block)
 			}
 		}
