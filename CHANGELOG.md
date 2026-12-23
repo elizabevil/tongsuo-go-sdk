@@ -16,8 +16,10 @@
   MD5/SM3 one-shot helpers, SM2 encrypt/decrypt, and zero-length HMAC keys.
 - Tests cover the connection metadata API, error paths, concurrent connections and
   session export, boundary inputs, the examples module, benchmarks, and fuzz targets.
-- CI runs `-race`, tests both Go modules, builds with Tongsuo 8.4/8.5 on
-  glibc/musl and amd64/arm64, checks `go fix`, and runs the interop checks.
+- CI runs `-race` and the tests for both Go modules, builds with Tongsuo 8.4/8.5
+  on Linux and macOS, checks `go fix`, and runs the example smoke and fuzz checks.
+  Cross-architecture runs and the five-way interop checks remain local `just`
+  recipes.
 - `just lint`, `just race`, `just cover`, `just fuzz`, and `just bench` mirror the
   CI entry points; the lint configuration defers exported comments and
   complexity limits for tests and runnable examples.

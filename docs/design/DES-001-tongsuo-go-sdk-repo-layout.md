@@ -28,7 +28,7 @@ Tongsuo-Build/                      go-sdk 仓库根
 ├── examples/justfile               示例模块的 check / test
 ├── examples/smoke.sh               SDK 自带示例的冒烟运行
 ├── test/                           SDK 的证书夹具（ntls_test.go 与 tlcp 示例默认引用）
-├── .github/workflows/main.yml      CI（Tongsuo 8.4/8.5、golangci-lint v2、-race、跨架构、interop）
+├── .github/workflows/main.yml      CI（Tongsuo 8.4/8.5、golangci-lint v2、-race、示例冒烟与 fuzz）
 ├── .golangci.yml                   v2 配置
 ├── README.md CHANGELOG.md LICENSE AUTHORS
 ├── justfile                        测试与验证入口
@@ -75,9 +75,8 @@ SDK 自带示例编译到 `build/<vdir>/examples-<arch>-<libc>`。
 
 `.github/workflows/main.yml` 是发布门禁：Tongsuo 8.4-stable/8.5.0、golangci-lint v2
 （配置在仓库根的 `.golangci.yml`）、Linux `-race`、两个 Go 模块的测试与 `go fix`、
-示例冒烟与短时 fuzz、musl 静态 amd64/arm64、glibc arm64（qemu）以及五个方向的
-互操作检查。门禁全绿后发布 tag `v2.0.0`（模块路径 `/v2`）；旧的 `v1.0.0` 保留在
-旧模块路径的提交上，v2 消费方需要使用 `/v2` 模块路径。
+示例冒烟与短时 fuzz。门禁全绿后发布 tag `v2.0.0`（模块路径 `/v2`）；旧的 `v1.0.0`
+保留在旧模块路径的提交上，v2 消费方需要使用 `/v2` 模块路径。
 
 ## 取舍
 
@@ -90,5 +89,5 @@ SDK 自带示例编译到 `build/<vdir>/examples-<arch>-<libc>`。
 ## 已知差异
 
 - 远端保留旧的 `v1.0.0`；`v2.0.0` 使用 `/v2` 模块路径。
-- CI 新增的跨架构（musl/arm64、glibc arm64）与 interop 任务尚未在 GitHub 上实际
-  运行验证。
+- 跨架构（musl amd64/arm64、glibc arm64/qemu）与五方向 interop 不进 GitHub CI，
+  依赖本机交叉工具链和 Tongsuo 版 curl，使用本地 `just` 配方运行。

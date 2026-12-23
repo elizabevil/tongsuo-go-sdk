@@ -95,6 +95,10 @@ CI runs the same tools directly on Linux and macOS. The fuzz smoke script,
 can be run with `go test -run '^$' -fuzz=<name> -fuzztime=10s .` (root package)
 or `./crypto` (loaders).
 
+Cross-architecture runs (musl amd64/arm64, glibc arm64 via qemu) and the five-way
+interop checks stay local recipes instead of GitHub CI jobs, because they depend
+on locally installed cross toolchains and a built Tongsuo-patched curl.
+
 ## Repository layout
 
 The repository root is the Go module `github.com/elizabevil/tongsuo-go-sdk/v2`.
