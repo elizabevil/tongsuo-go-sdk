@@ -9,8 +9,8 @@
 
 package crypto
 
-// #cgo linux LDFLAGS: -lcrypto
-// #cgo darwin LDFLAGS: -lcrypto
+// #cgo linux LDFLAGS: -lssl -lcrypto
+// #cgo darwin LDFLAGS: -lssl -lcrypto
 // #cgo windows CFLAGS: -DWIN32_LEAN_AND_MEAN
-// #cgo windows LDFLAGS: -lcrypto
+// #cgo windows LDFLAGS: -lssl -lcrypto
 import "C"
