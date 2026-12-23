@@ -5,10 +5,6 @@ on: [push, pull_request]
 jobs:
   golang-lint:
     runs-on: ubuntu-22.04
-    env:
-      CGO_CFLAGS: "-Wall -I${{ runner.temp }}/tongsuo/include -Wno-deprecated-declarations"
-      CGO_LDFLAGS: "-L${{ runner.temp }}/tongsuo/lib"
-      LD_LIBRARY_PATH: "${{ runner.temp }}/tongsuo/lib"
     steps:
     - uses: actions/checkout@v4
 
@@ -16,6 +12,14 @@ jobs:
       uses: actions/setup-go@v5
       with:
         go-version: 1.26.0
+
+    - name: Set up Tongsuo environment
+      run: |
+        {
+          echo "CGO_CFLAGS=-Wall -I${RUNNER_TEMP}/tongsuo/include -Wno-deprecated-declarations"
+          echo "CGO_LDFLAGS=-L${RUNNER_TEMP}/tongsuo/lib"
+          echo "LD_LIBRARY_PATH=${RUNNER_TEMP}/tongsuo/lib"
+        } >> "$GITHUB_ENV"
 
     - name: Go fmt
       run: |
@@ -70,11 +74,6 @@ jobs:
         os: [ubuntu-latest, macos-latest]
         tongsuo: [8.5.0, 8.4-stable]
     runs-on: ${{matrix.os}}
-    env:
-      CGO_CFLAGS: "-Wall -I${{ runner.temp }}/tongsuo/include -Wno-deprecated-declarations"
-      CGO_LDFLAGS: "-L${{ runner.temp }}/tongsuo/lib"
-      LD_LIBRARY_PATH: "${{ runner.temp }}/tongsuo/lib"
-      DYLD_LIBRARY_PATH: "${{ runner.temp }}/tongsuo/lib"
     steps:
     - uses: actions/checkout@v4
 
@@ -82,6 +81,15 @@ jobs:
       uses: actions/setup-go@v5
       with:
         go-version: 1.26.0
+
+    - name: Set up Tongsuo environment
+      run: |
+        {
+          echo "CGO_CFLAGS=-Wall -I${RUNNER_TEMP}/tongsuo/include -Wno-deprecated-declarations"
+          echo "CGO_LDFLAGS=-L${RUNNER_TEMP}/tongsuo/lib"
+          echo "LD_LIBRARY_PATH=${RUNNER_TEMP}/tongsuo/lib"
+          echo "DYLD_LIBRARY_PATH=${RUNNER_TEMP}/tongsuo/lib"
+        } >> "$GITHUB_ENV"
 
     - name: Clone Tongsuo
       uses: actions/checkout@v4
@@ -134,11 +142,6 @@ jobs:
         os: [ubuntu-latest, macos-latest]
         tongsuo: [8.5.0, 8.4-stable]
     runs-on: ${{matrix.os}}
-    env:
-      CGO_CFLAGS: "-Wall -I${{ runner.temp }}/tongsuo/include -Wno-deprecated-declarations"
-      CGO_LDFLAGS: "-L${{ runner.temp }}/tongsuo/lib"
-      LD_LIBRARY_PATH: "${{ runner.temp }}/tongsuo/lib"
-      DYLD_LIBRARY_PATH: "${{ runner.temp }}/tongsuo/lib"
     steps:
     - uses: actions/checkout@v4
 
@@ -146,6 +149,15 @@ jobs:
       uses: actions/setup-go@v5
       with:
         go-version: 1.26.0
+
+    - name: Set up Tongsuo environment
+      run: |
+        {
+          echo "CGO_CFLAGS=-Wall -I${RUNNER_TEMP}/tongsuo/include -Wno-deprecated-declarations"
+          echo "CGO_LDFLAGS=-L${RUNNER_TEMP}/tongsuo/lib"
+          echo "LD_LIBRARY_PATH=${RUNNER_TEMP}/tongsuo/lib"
+          echo "DYLD_LIBRARY_PATH=${RUNNER_TEMP}/tongsuo/lib"
+        } >> "$GITHUB_ENV"
 
     - name: Clone Tongsuo
       uses: actions/checkout@v4
